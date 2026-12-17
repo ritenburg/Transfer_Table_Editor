@@ -1,0 +1,1905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>259e Wavetable Device — Live UI (v2.12a)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --live-bg-deep: #141414;
+            --live-bg-panel: #1f1f1f;
+            --live-bg-device: #262626;
+            --live-bg-well: #101010;
+            --live-border: #383838;
+            --live-amber: #ff9900;
+            --live-cyan: #22d3ee;
+            --live-green: #22c55e;
+            --live-text: #e5e5e5;
+            --live-text-muted: #9ca3af;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--live-bg-deep);
+            color: var(--live-text);
+            user-select: none;
+        }
+        .mono-font {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: #181818; }
+        ::-webkit-scrollbar-thumb { background: #3f3f3f; border-radius: 2px; }
+        ::-webkit-scrollbar-thumb:hover { background: #525252; }
+
+        /* Dark Flat Sliders */
+        input[type="range"].live-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #141414;
+            height: 6px;
+            border: 1px solid #404040;
+            border-radius: 1px;
+        }
+        input[type="range"].live-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 11px;
+            height: 14px;
+            background: #ff9900;
+            border: 1px solid #141414;
+            border-radius: 1px;
+            cursor: pointer;
+        }
+        input[type="range"].live-slider.cyan-thumb::-webkit-slider-thumb {
+            background: #22d3ee;
+        }
+
+        .clip-slot {
+            transition: background-color 0.1s ease, border-color 0.1s ease;
+        }
+        canvas { touch-action: none; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden">
+
+    <!-- Top Control Bar (Transport, Macro & File I/O) -->
+    <header class="bg-[#1f1f1f] border-b border-[#383838] px-4 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <!-- Left: Device Title & HEX Status -->
+        <div class="flex items-center space-x-3">
+            <div class="flex items-center space-x-1.5 bg-[#2a2a2a] border border-[#424242] px-2.5 py-1 rounded-[2px]">
+                <span class="w-2.5 h-2.5 bg-[#ff9900] inline-block rounded-[1px]"></span>
+                <span class="font-bold tracking-wide text-white">259E ENGINE</span>
+                <span class="text-[#9ca3af] mono-font">v2.12a</span>
+            </div>
+
+            <!-- Green / Red Hardware Bank Order Toggle -->
+            <div class="flex items-center bg-[#181818] border border-[#363636] p-0.5 rounded-[2px] mono-font text-[11px]">
+                <button id="bank-mode-green" class="px-2 py-0.5 rounded-[2px] bg-[#22c55e] text-[#141414] font-bold transition" title="Green Bank hardware slot order (2: 0xC000, 3: 0x8000, 4: 0xE000, 5: 0xD000, 6: 0x9000, 7: 0xA000, 8: 0xB000)">GREEN</button>
+                <button id="bank-mode-red" class="px-2 py-0.5 rounded-[2px] text-[#9ca3af] hover:text-white transition" title="Red Bank hardware slot order (2: 0x8000, 3: 0xD000, 4: 0xE000, 5: 0xB000, 6: 0x9000, 7: 0xA000, 8: 0xC000)">RED</button>
+            </div>
+
+            <div class="hidden md:flex items-center space-x-2 bg-[#181818] border border-[#363636] px-2.5 py-1 rounded-[2px] mono-font text-[11px]">
+                <span class="text-[#888]">ROM:</span>
+                <span id="file-status" class="text-[#ff9900] font-semibold">Demo Set</span>
+                <span class="text-[#444]">|</span>
+                <span class="text-[#888]">LINES:</span>
+                <span id="file-lines" class="text-[#d4d4d4]">0</span>
+            </div>
+        </div>
+
+        <!-- Center: Transport & Audition Pitch Controls -->
+        <div class="flex items-center space-x-2 bg-[#181818] border border-[#383838] px-3 py-1 rounded-[2px]">
+            <button id="transport-play-btn" class="px-2.5 py-1 bg-[#2e2e2e] hover:bg-[#3a3a3a] text-[#e5e5e5] border border-[#4a4a4a] rounded-[2px] flex items-center space-x-1.5 font-semibold transition">
+                <svg class="w-3 h-3 fill-current" viewBox="0 0 16 16"><polygon points="3,2 14,8 3,14"/></svg>
+                <span id="transport-play-label">AUDITION</span>
+            </button>
+            <button id="transport-stop-btn" class="px-2 py-1 bg-[#2e2e2e] hover:bg-[#3a3a3a] text-[#a3a3a3] border border-[#4a4a4a] rounded-[2px] transition" title="Stop Audio">
+                <svg class="w-3 h-3 fill-current" viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10"/></svg>
+            </button>
+
+            <div class="h-4 w-[1px] bg-[#383838] mx-1"></div>
+
+            <div class="flex items-center space-x-2">
+                <span class="text-[#9ca3af] mono-font text-[11px]">PITCH</span>
+                <input type="range" id="audition-freq-slider" min="55" max="1000" value="110" class="live-slider cyan-thumb w-24">
+                <span id="audition-freq-val" class="mono-font text-[#22d3ee] w-12 text-right font-semibold">110Hz</span>
+            </div>
+
+            <div class="h-4 w-[1px] bg-[#383838] mx-1"></div>
+
+            <div class="flex items-center space-x-2">
+                <span class="text-[#9ca3af] mono-font text-[11px]">MACRO WARP</span>
+                <input type="range" id="master-warp-slider" min="0" max="100" value="0" class="live-slider w-28">
+                <span id="master-warp-val" class="mono-font text-[#ff9900] w-9 text-right font-semibold">0%</span>
+            </div>
+        </div>
+
+        <!-- Right: Browser / HEX File Actions -->
+        <div class="flex items-center space-x-2">
+            <label class="cursor-pointer bg-[#2c2c2c] hover:bg-[#383838] text-[#e5e5e5] border border-[#484848] px-3 py-1 rounded-[2px] font-medium transition flex items-center space-x-1.5">
+                <svg class="w-3.5 h-3.5 text-[#ff9900]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                <span id="upload-label">Load HEX</span>
+                <input type="file" id="hex-file-input" accept=".hex" class="hidden">
+            </label>
+
+            <button id="export-btn" class="bg-[#ff9900] hover:bg-[#ffad33] text-[#141414] font-bold px-3 py-1 rounded-[2px] transition flex items-center space-x-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                <span>Export HEX</span>
+            </button>
+
+            <button id="reset-btn" class="bg-[#2c2c2c] hover:bg-[#383838] text-[#a3a3a3] hover:text-white border border-[#484848] px-2.5 py-1 rounded-[2px] transition">
+                Init
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace: Left Session/Clip Browser + Center Wavetable Device Rack -->
+    <div class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+        <!-- Left Sidebar: ROM Bank Clip Slots -->
+        <aside class="w-full lg:w-64 bg-[#1b1b1b] border-b lg:border-b-0 lg:border-r border-[#363636] flex flex-col flex-shrink-0">
+            <div class="px-3 py-2 bg-[#232323] border-b border-[#363636] flex items-center justify-between text-[11px] font-bold tracking-wider text-[#a3a3a3]">
+                <span>WAVETABLE SLOTS</span>
+                <div class="flex space-x-1">
+                    <button id="view-single-btn" class="px-1.5 py-0.5 bg-[#ff9900] text-[#141414] rounded-[2px] font-bold">DEVICE</button>
+                    <button id="view-overview-btn" class="px-1.5 py-0.5 bg-[#2e2e2e] text-[#a3a3a3] hover:text-white rounded-[2px]">RACK ALL</button>
+                </div>
+            </div>
+
+            <!-- 8 Live Clip Slots -->
+            <div id="clip-slots-list" class="p-2 space-y-1.5 overflow-y-auto flex-1"></div>
+
+            <!-- Quick Overview Mini-Info -->
+            <div class="p-3 bg-[#161616] border-t border-[#323232] text-[11px] text-[#888] space-y-1">
+                <div class="flex justify-between mono-font">
+                    <span>LUT SCAN:</span>
+                    <span class="text-[#d4d4d4]">410–2048 PTS</span>
+                </div>
+                <div class="flex justify-between mono-font">
+                    <span>BIT DEPTH:</span>
+                    <span class="text-[#d4d4d4]">16-BIT SIGNED</span>
+                </div>
+                <p class="text-[10px] text-[#6e6e6e] pt-1 leading-tight">
+                    Click a slot to inspect &amp; sculpt in the Device View, or click its ▶ trigger to audition live.
+                </p>
+            </div>
+        </aside>
+
+        <!-- Main Center Area: Device View / Multi-Rack View -->
+        <main class="flex-1 bg-[#141414] p-4 overflow-y-auto">
+            <div id="device-workspace" class="max-w-7xl mx-auto space-y-4"></div>
+        </main>
+    </div>
+
+    <!-- Bottom Status Bar -->
+    <footer class="bg-[#1f1f1f] border-t border-[#383838] px-4 py-1.5 flex items-center justify-between text-[11px] text-[#9ca3af]">
+        <span id="status-bar-text" class="mono-font text-[#d4d4d4]">Ready. Select a slot or click AUDITION to preview.</span>
+        <span class="mono-font text-[#737373]">2048 &times; 16-BIT SIGNED LUT &bull; CENTER-OUT SCAN</span>
+    </footer>
+
+    <!-- Harmonic Additive / FM / AM Modal -->
+    <div id="harmonic-modal" class="fixed inset-0 bg-black/75 hidden items-center justify-center z-50 p-4">
+        <div class="bg-[#242424] border border-[#4a4a4a] rounded-[3px] max-w-lg w-full shadow-2xl overflow-hidden">
+            <div class="bg-[#2e2e2e] border-b border-[#404040] px-4 py-2.5 flex justify-between items-center">
+                <div class="flex items-center space-x-2">
+                    <span class="w-2.5 h-2.5 bg-[#ff9900] rounded-[1px]"></span>
+                    <h2 class="text-xs font-bold tracking-wider text-white uppercase">Oscillator Harmonics, FM &amp; AM &mdash; Table <span id="harm-table-num">1</span></h2>
+                </div>
+                <button id="close-harm-modal" class="text-[#9ca3af] hover:text-white text-lg leading-none">&times;</button>
+            </div>
+
+            <div class="p-4">
+                <!-- Mode Selector Tabs -->
+                <div class="flex flex-wrap items-center justify-between gap-3 bg-[#1a1a1a] p-2.5 rounded-[2px] border border-[#383838] mb-3 text-xs">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-[#888] mono-font text-[11px] mr-1">ENGINE:</span>
+                        <button id="harm-mode-add" class="px-2.5 py-1 rounded-[2px] bg-[#ff9900] text-[#141414] font-bold transition">Additive</button>
+                        <button id="harm-mode-fm" class="px-2.5 py-1 rounded-[2px] bg-[#2c2c2c] text-[#a3a3a3] border border-[#424242] hover:text-white transition">FM Operator</button>
+                        <button id="harm-mode-am" class="px-2.5 py-1 rounded-[2px] bg-[#2c2c2c] text-[#a3a3a3] border border-[#424242] hover:text-white transition">AM Operator</button>
+                    </div>
+                    <div class="flex items-center space-x-2 mono-font">
+                        <label for="harm-cycles-input" class="text-[#a3a3a3] text-[11px]">CYCLES:</label>
+                        <input type="number" id="harm-cycles-input" min="1" max="32" value="8" class="w-14 bg-[#121212] border border-[#444] text-[#ff9900] rounded-[2px] px-1.5 py-0.5 text-xs text-center">
+                    </div>
+                </div>
+
+                <!-- FM / AM Depth Control -->
+                <div id="harm-mod-controls" class="hidden bg-[#1e1e1e] border border-[#ff9900]/40 rounded-[2px] p-3 mb-3 text-xs">
+                    <div class="flex flex-wrap justify-between items-center gap-2 mb-1.5 mono-font">
+                        <span id="harm-mod-depth-label" class="text-[#ff9900] font-bold">FM MODULATION INDEX:</span>
+                        <div class="flex items-center space-x-3">
+                            <label id="harm-am-bipolar-wrap" class="hidden flex items-center space-x-1.5 cursor-pointer select-none">
+                                <input type="checkbox" id="harm-am-bipolar" class="w-3.5 h-3.5 accent-[#22d3ee] rounded-[1px] cursor-pointer">
+                                <span class="text-[#22d3ee] font-bold text-[11px]">BIPOLAR RING MOD</span>
+                            </label>
+                            <span id="harm-fm-depth-val" class="text-white font-bold">50%</span>
+                        </div>
+                    </div>
+                    <input type="range" id="harm-fm-depth" min="0" max="100" value="50" class="live-slider w-full">
+                    <p id="harm-mod-help" class="text-[11px] text-[#9ca3af] mt-1.5">
+                        <strong>Apply FM to Table:</strong> Phase-modulates the existing table (carrier) with the harmonic operator.<br>
+                        <strong>Write New Table:</strong> Generates a pure sine carrier modulated by the harmonic operator.
+                    </p>
+                </div>
+
+                <p id="harm-mode-desc" class="text-xs text-[#9ca3af] mb-3">Adjust harmonic amplitudes (H1 fundamental, H2–H8 harmonics, 0%–100%) and cycle count, then sum onto or overwrite the active wavetable.</p>
+
+                <!-- 8 Harmonic Amplitude Sliders -->
+                <div id="harmonic-sliders" class="grid grid-cols-8 gap-1.5 mb-4"></div>
+
+                <div class="flex flex-wrap justify-between items-center gap-2 pt-3 border-t border-[#383838]">
+                    <div class="flex flex-wrap gap-1">
+                        <button id="harm-preset-sine" class="px-2 py-1 bg-[#2e2e2e] hover:bg-[#3a3a3a] text-[#d4d4d4] text-[11px] mono-font rounded-[2px] border border-[#444]">Sine</button>
+                        <button id="harm-preset-saw" class="px-2 py-1 bg-[#2e2e2e] hover:bg-[#3a3a3a] text-[#d4d4d4] text-[11px] mono-font rounded-[2px] border border-[#444]">Saw</button>
+                        <button id="harm-preset-sq" class="px-2 py-1 bg-[#2e2e2e] hover:bg-[#3a3a3a] text-[#d4d4d4] text-[11px] mono-font rounded-[2px] border border-[#444]">Square</button>
+                        <button id="harm-preset-tri" class="px-2 py-1 bg-[#2e2e2e] hover:bg-[#3a3a3a] text-[#d4d4d4] text-[11px] mono-font rounded-[2px] border border-[#444]">Tri</button>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button id="harm-cancel-btn" class="px-3 py-1 bg-[#2e2e2e] hover:bg-[#3a3a3a] text-[#a3a3a3] text-xs rounded-[2px]">Cancel</button>
+                        <button id="harm-add-btn" class="px-3 py-1 bg-[#22d3ee] hover:bg-[#67e8f9] text-[#141414] font-bold text-xs rounded-[2px]">Add to Table</button>
+                        <button id="harm-apply-btn" class="px-3 py-1 bg-[#ff9900] hover:bg-[#ffad33] text-[#141414] font-bold text-xs rounded-[2px]">Write New Table</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Wave / Env Gen Modal -->
+    <div id="env-modal" class="fixed inset-0 bg-black/75 hidden items-center justify-center z-50 p-4">
+        <div class="bg-[#242424] border border-[#4a4a4a] rounded-[3px] max-w-md w-full shadow-2xl overflow-hidden">
+            <div class="bg-[#2e2e2e] border-b border-[#404040] px-4 py-2.5 flex justify-between items-center">
+                <div class="flex items-center space-x-2">
+                    <span class="w-2.5 h-2.5 bg-[#22d3ee] rounded-[1px]"></span>
+                    <h2 class="text-xs font-bold tracking-wider text-white uppercase">Envelope Shaper &mdash; Table <span id="env-table-num">2</span></h2>
+                </div>
+                <button id="close-env-modal" class="text-[#9ca3af] hover:text-white text-lg leading-none">&times;</button>
+            </div>
+
+            <div class="p-4">
+                <p class="text-xs text-[#9ca3af] mb-3">Multiply the existing wavetable amplitude by a unipolar (0% to +100%) or bipolar (-100% to +100%) envelope/LFO curve.</p>
+                <div class="space-y-3 mb-4 text-xs">
+                    <div>
+                        <label class="block text-[#a3a3a3] mono-font text-[11px] mb-1">MODULATOR SHAPE:</label>
+                        <select id="env-shape-select" class="w-full bg-[#161616] border border-[#444] text-[#e5e5e5] rounded-[2px] px-2.5 py-1.5 text-xs">
+                            <option value="adsr">ADSR Envelope</option>
+                            <option value="exp">Exponential Decay</option>
+                            <option value="ramp">Linear Ramp Up</option>
+                            <option value="pulse">Pulse / Gate Window</option>
+                            <option value="sine">Sine Wave</option>
+                            <option value="saw">Sawtooth Wave</option>
+                            <option value="tri">Triangle Wave</option>
+                        </select>
+                    </div>
+                    <div class="flex items-center justify-between gap-3 bg-[#1a1a1a] p-2.5 rounded-[2px] border border-[#383838]">
+                        <div class="flex items-center space-x-2 mono-font">
+                            <label for="env-cycles-input" class="text-[#a3a3a3] text-[11px]">CYCLES:</label>
+                            <input type="number" id="env-cycles-input" min="1" max="32" value="1" class="w-14 bg-[#121212] border border-[#444] text-[#ff9900] rounded-[2px] px-1.5 py-0.5 text-xs text-center">
+                        </div>
+                        <label class="flex items-center space-x-2 cursor-pointer select-none">
+                            <input type="checkbox" id="env-bipolar-check" class="w-3.5 h-3.5 accent-[#ff9900] rounded-[1px] cursor-pointer">
+                            <span class="text-[#22d3ee] font-bold text-[11px] mono-font">BI-POLAR (-100%..+100%)</span>
+                        </label>
+                    </div>
+                    <div id="env-params-container" class="space-y-2.5 bg-[#1a1a1a] p-3 rounded-[2px] border border-[#383838] mono-font text-[11px]">
+                        <div class="flex justify-between items-center">
+                            <span class="text-[#9ca3af]">ATTACK / WIDTH:</span>
+                            <input type="range" id="env-atk" min="1" max="100" value="20" class="live-slider cyan-thumb w-36">
+                            <span id="env-atk-val" class="text-[#22d3ee] w-8 text-right">20%</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-[#9ca3af]">DECAY TIME:</span>
+                            <input type="range" id="env-dec" min="1" max="100" value="30" class="live-slider cyan-thumb w-36">
+                            <span id="env-dec-val" class="text-[#22d3ee] w-8 text-right">30%</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-[#9ca3af]">SUSTAIN LEVEL:</span>
+                            <input type="range" id="env-sus" min="0" max="100" value="50" class="live-slider cyan-thumb w-36">
+                            <span id="env-sus-val" class="text-[#22d3ee] w-8 text-right">50%</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-3 border-t border-[#383838]">
+                    <button id="env-cancel-btn" class="px-3 py-1 bg-[#2e2e2e] hover:bg-[#3a3a3a] text-[#a3a3a3] text-xs rounded-[2px]">Cancel</button>
+                    <button id="env-apply-btn" class="px-3 py-1 bg-[#ff9900] hover:bg-[#ffad33] text-[#141414] font-bold text-xs rounded-[2px]">Modulate Table</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 259e Hardware Slot Order & ROM Memory Map ---
+        // Slot 1 = Read-only Firmware Sine Driver; Slots 2-8 = Editable ROM Banks
+        const BANK_ADDRESS_MAPS = {
+            green: {
+                2: 0xC000,
+                3: 0x8000,
+                4: 0xE000,
+                5: 0xD000,
+                6: 0x9000,
+                7: 0xA000,
+                8: 0xB000
+            },
+            red: {
+                2: 0x8000,
+                3: 0xD000,
+                4: 0xE000,
+                5: 0xB000,
+                6: 0x9000,
+                7: 0xA000,
+                8: 0xC000
+            }
+        };
+
+        let ROM_BANK_ADDRESSES = { ...BANK_ADDRESS_MAPS.green };
+
+        const SINE_DRIVER_SLOT = 1;
+        const isEditableSlot = (idx) => idx >= 2 && idx <= 8;
+
+        const LIVE_SLOT_COLORS = {
+            1: '#94a3b8', // Sine Driver Slate
+            2: '#ff9900', // Bank 2 Amber
+            3: '#22d3ee', // Bank 3 Cyan
+            4: '#a855f7', // Bank 4 Violet
+            5: '#22c55e', // Bank 5 Emerald
+            6: '#f43f5e', // Bank 6 Coral
+            7: '#eab308', // Bank 7 Yellow
+            8: '#3b82f6'  // Bank 8 Cobalt
+        };
+
+        const STATE = {
+            fileName: '259e_tables2.hex',
+            bankMode: 'green', // 'green' or 'red' hardware slot permutation
+            hasExternalHex: false,
+            rawHexLines: [],
+            lineEnding: '\r\n',
+            tables: {},
+            originalTables: {},
+            compressBaseTables: {},
+            bendBaseTables: {},
+            rowWarps: { 1:0, 2:0, 3:0, 4:0, 5:0, 6:0, 7:0, 8:0 },
+            rowCompress: { 2:0, 3:0, 4:0, 5:0, 6:0, 7:0, 8:0 },
+            rowBend: { 2:0, 3:0, 4:0, 5:0, 6:0, 7:0, 8:0 },
+            masterWarp: 0,
+            viewMode: 'single', // 'single' (Device View) or 'all' (Rack All View)
+            selectedTable: 1,
+            drawingTable: null,
+            lastDrawIdx: null,
+            lastDrawVal: null,
+            harmTargetTable: 2,
+            harmMode: 'add',
+            harmonics: [1, 0, 0, 0, 0, 0, 0, 0],
+            envTargetTable: 2,
+            audioCtx: null,
+            audioNode: null,
+            audioPlaying: false,
+            auditionTable: 1,
+            auditionFreq: 110,
+            audioPhase: 0
+        };
+
+        function showMessage(text) {
+            const statusText = document.getElementById('status-bar-text');
+            if (statusText) statusText.textContent = text;
+        }
+
+        // --- 16-bit Signed Big-Endian Conversion & Checksum Helpers ---
+        function floatToInt16(val) {
+            const clamped = Math.max(-1.0, Math.min(1.0, val));
+            return clamped < 0 ? Math.round(clamped * 32768) : Math.round(clamped * 32767);
+        }
+
+        function int16ToFloat(intVal) {
+            return intVal < 0 ? intVal / 32768.0 : intVal / 32767.0;
+        }
+
+        function calculateChecksum(byteCount, address, recordType, dataBytes) {
+            let sum = byteCount + ((address >> 8) & 0xFF) + (address & 0xFF) + recordType;
+            for (let b of dataBytes) sum += b;
+            return (~sum + 1) & 0xFF;
+        }
+
+        // --- Linear Interpolation & Non-Linear Pin-Locked Cycle Compression ---
+        function sampleTableLinear(arr, floatIdx) {
+            const N = arr.length;
+            const clamped = Math.max(0, Math.min(N - 1, floatIdx));
+            const i0 = Math.floor(clamped);
+            const i1 = Math.min(N - 1, i0 + 1);
+            const frac = clamped - i0;
+            return arr[i0] * (1.0 - frac) + arr[i1] * frac;
+        }
+
+        function applyNonLinearCompression(idx, amount) {
+            if (!isEditableSlot(idx) || !STATE.tables[idx]) return;
+            if (!STATE.compressBaseTables[idx]) {
+                STATE.compressBaseTables[idx] = new Float32Array(STATE.tables[idx]);
+            }
+            const base = STATE.compressBaseTables[idx];
+            const dst = STATE.tables[idx];
+            const N = 2048;
+
+            if (amount === 0) {
+                dst.set(base);
+                resetBendBase(idx);
+                drawCanvasesForTable(idx);
+                drawMiniSlotSparklines();
+                return;
+            }
+
+            const norm = amount / 100.0;
+            const factor = Math.pow(3.5, norm);
+            const exponent = 1.0 / factor;
+            const halfN = (N - 1) / 2.0;
+
+            for (let i = 0; i < N; i++) {
+                const u = (i - halfN) / halfN;
+                const sign = u < 0 ? -1.0 : 1.0;
+                const mappedU = sign * Math.pow(Math.abs(u), exponent);
+                const srcIdx = (mappedU + 1.0) * halfN;
+                dst[i] = sampleTableLinear(base, srcIdx);
+            }
+
+            dst[0] = base[0];
+            dst[N - 1] = base[N - 1];
+            resetBendBase(idx);
+            drawCanvasesForTable(idx);
+            drawMiniSlotSparklines();
+        }
+
+        function resetCompressBase(idx) {
+            if (STATE.tables[idx]) {
+                STATE.compressBaseTables[idx] = new Float32Array(STATE.tables[idx]);
+                STATE.rowCompress[idx] = 0;
+                const sl = document.querySelector(`.row-compress-slider[data-table="${idx}"]`);
+                const valEl = document.getElementById(`compress-val-${idx}`);
+                if (sl) sl.value = 0;
+                if (valEl) valEl.textContent = '0%';
+            }
+        }
+
+        // --- Non-Destructive Zero-Crossing Segment Peak Bend (0% to 100%) ---
+        // Segments the wavetable by zero crossings into positive lobes (> 0) and negative lobes (< 0).
+        // Within each lobe, finds the local peak amplitude and scales samples smoothly so that at 100%,
+        // every positive peak reaches +1.0 (+100%) and every negative peak reaches -1.0 (-100%),
+        // while keeping zero crossings pinned at 0.0.
+        function applyTableBend(idx, amount) {
+            if (!isEditableSlot(idx) || !STATE.tables[idx]) return;
+            if (!STATE.bendBaseTables[idx]) {
+                STATE.bendBaseTables[idx] = new Float32Array(STATE.tables[idx]);
+            }
+            const base = STATE.bendBaseTables[idx];
+            const dst = STATE.tables[idx];
+            const N = 2048;
+
+            if (amount === 0) {
+                dst.set(base);
+                resetCompressBase(idx);
+                drawCanvasesForTable(idx);
+                drawMiniSlotSparklines();
+                return;
+            }
+
+            const bendNorm = Math.max(0, Math.min(1, amount / 100.0));
+            let segStart = 0;
+
+            while (segStart < N) {
+                const startVal = base[segStart];
+                if (startVal === 0) {
+                    dst[segStart] = 0;
+                    segStart++;
+                    continue;
+                }
+
+                const isPositive = startVal > 0;
+                let segEnd = segStart;
+                let lobePeak = 0;
+
+                // Scan contiguous same-sign region bounded by zero crossings
+                while (segEnd < N && ((isPositive && base[segEnd] > 0) || (!isPositive && base[segEnd] < 0))) {
+                    const absVal = Math.abs(base[segEnd]);
+                    if (absVal > lobePeak) lobePeak = absVal;
+                    segEnd++;
+                }
+
+                // Scale lobe samples so only the local peak reaches +/-1.0 at 100% Bend
+                const targetGain = lobePeak > 0.0001 ? (1.0 / lobePeak) : 1.0;
+                const gain = 1.0 + bendNorm * (targetGain - 1.0);
+
+                for (let i = segStart; i < segEnd; i++) {
+                    dst[i] = Math.max(-1.0, Math.min(1.0, base[i] * gain));
+                }
+
+                segStart = segEnd;
+            }
+
+            resetCompressBase(idx);
+            drawCanvasesForTable(idx);
+            drawMiniSlotSparklines();
+        }
+
+        function resetBendBase(idx) {
+            if (STATE.tables[idx]) {
+                STATE.bendBaseTables[idx] = new Float32Array(STATE.tables[idx]);
+                STATE.rowBend[idx] = 0;
+                const sl = document.querySelector(`.row-bend-slider[data-table="${idx}"]`);
+                const valEl = document.getElementById(`bend-val-${idx}`);
+                if (sl) sl.value = 0;
+                if (valEl) valEl.textContent = '0%';
+            }
+        }
+
+        function resetTransformBases(idx) {
+            resetCompressBase(idx);
+            resetBendBase(idx);
+        }
+
+        function resetCompressBase(idx) {
+            if (STATE.tables[idx]) {
+                STATE.compressBaseTables[idx] = new Float32Array(STATE.tables[idx]);
+                STATE.rowCompress[idx] = 0;
+                const sl = document.querySelector(`.row-compress-slider[data-table="${idx}"]`);
+                const valEl = document.getElementById(`compress-val-${idx}`);
+                if (sl) sl.value = 0;
+                if (valEl) valEl.textContent = '0%';
+            }
+        }
+
+        // --- Non-Destructive Bipolar Parabolic Bend + Zero-Crossing Peak Stretching (-100% to +100%) ---
+        // amount in [-100, +100]:
+        //   1. Applies a parabolic quadratic curve (u^2) pivoted at center:
+        //      +100% curves outer ends upward (+1.0), -100% curves outer ends downward (-1.0).
+        //   2. Segments the bent curve at zero crossings into positive (> 0) and negative (< 0) lobes
+        //      and stretches each lobe's peak toward +1.0 (+100%) or -1.0 (-100%) proportionally to |amount|.
+        function applyTableBend(idx, amount) {
+            if (idx > 7 || !STATE.tables[idx]) return;
+            if (!STATE.bendBaseTables[idx]) {
+                STATE.bendBaseTables[idx] = new Float32Array(STATE.tables[idx]);
+            }
+            const base = STATE.bendBaseTables[idx];
+            const dst = STATE.tables[idx];
+            const N = 2048;
+
+            if (amount === 0) {
+                dst.set(base);
+                resetCompressBase(idx);
+                drawCanvasesForTable(idx);
+                drawMiniSlotSparklines();
+                return;
+            }
+
+            const curveAmount = amount / 100.0; // -1.0 .. +1.0
+            const bendNorm = Math.abs(curveAmount); // 0.0 .. 1.0
+            const halfN = (N - 1) / 2.0;
+
+            // Step 1: Apply parabolic quadratic bias (u^2) around center pivot
+            const bent = new Float32Array(N);
+            for (let i = 0; i < N; i++) {
+                const u = (i - halfN) / halfN; // [-1, +1]
+                bent[i] = base[i] + curveAmount * (u * u);
+            }
+
+            // Step 2: Segment at zero crossings and stretch positive/negative peaks to +/-1.0
+            let segStart = 0;
+            while (segStart < N) {
+                const startVal = bent[segStart];
+                if (startVal === 0) {
+                    dst[segStart] = 0;
+                    segStart++;
+                    continue;
+                }
+
+                const isPositive = startVal > 0;
+                let segEnd = segStart;
+                let lobePeak = 0;
+
+                while (segEnd < N && ((isPositive && bent[segEnd] > 0) || (!isPositive && bent[segEnd] < 0))) {
+                    const absVal = Math.abs(bent[segEnd]);
+                    if (absVal > lobePeak) lobePeak = absVal;
+                    segEnd++;
+                }
+
+                // Scale lobe so at |amount|=100% its peak hits +1.0 or -1.0 (both expanding small lobes and scaling overflowing lobes)
+                const targetGain = lobePeak > 0.0001 ? (1.0 / lobePeak) : 1.0;
+                const gain = 1.0 + bendNorm * (targetGain - 1.0);
+
+                for (let i = segStart; i < segEnd; i++) {
+                    dst[i] = Math.max(-1.0, Math.min(1.0, bent[i] * gain));
+                }
+
+                segStart = segEnd;
+            }
+
+            resetCompressBase(idx);
+            drawCanvasesForTable(idx);
+            drawMiniSlotSparklines();
+        }
+
+        function resetBendBase(idx) {
+            if (STATE.tables[idx]) {
+                STATE.bendBaseTables[idx] = new Float32Array(STATE.tables[idx]);
+                STATE.rowBend[idx] = 0;
+                const sl = document.querySelector(`.row-bend-slider[data-table="${idx}"]`);
+                const valEl = document.getElementById(`bend-val-${idx}`);
+                if (sl) sl.value = 0;
+                if (valEl) valEl.textContent = '0%';
+            }
+        }
+
+        function resetTransformBases(idx) {
+            resetCompressBase(idx);
+            resetBendBase(idx);
+        }
+
+        // --- Firmware Center-Out Scan Geometry (410 of 2048 at 0% Warp -> 2048 at 100% Warp) ---
+        function getScanGeometry(idx) {
+            const currentWarp = Math.max(STATE.masterWarp, STATE.rowWarps[idx]);
+            const warpNorm = currentWarp / 100.0;
+            const centerIdx = 1024;
+            const halfSpan = 1024.0 * (0.2001953125 + 0.7998046875 * warpNorm);
+            const startIdx = Math.max(0, Math.round(centerIdx - halfSpan));
+            const endIdx = Math.min(2047, Math.round(centerIdx + halfSpan - 1));
+            const spanCount = Math.max(1, endIdx - startIdx + 1);
+            return { currentWarp, warpNorm, centerIdx, halfSpan, startIdx, endIdx, spanCount };
+        }
+
+        // --- Demo Wavetables ---
+        function generateDefaultTable(idx) {
+            const N = 2048;
+            const wave = new Float32Array(N);
+            for (let i = 0; i < N; i++) {
+                const t = i / N;
+                const phase = t * 8.0 * 2.0 * Math.PI;
+                let v = 0;
+                if (idx === SINE_DRIVER_SLOT) v = Math.sin((i / N) * 2.0 * Math.PI);
+                else if (idx === 2) v = Math.tanh(Math.sin(phase) * (1.0 + 9.0 * t * t));
+                else if (idx === 3) v = Math.sin(phase) + 0.75 * Math.sin(phase * (1.0 + 10.0 * t)) * (1.0 - t);
+                else if (idx === 4) { const x = Math.sin(phase); v = (1 - t) * x + t * (4 * x * x * x - 3 * x); }
+                else if (idx === 5) v = ((phase / (2 * Math.PI)) % 1.0) < (0.15 + 0.7 * t) ? 0.95 : -0.95;
+                else if (idx === 6) v = Math.sin(Math.sin(phase) * (1.0 + 4.5 * t));
+                else if (idx === 7) v = (1 - t) * Math.sin(phase) + t * Math.sin(3 * phase) * 0.8;
+                else v = Math.cos(phase * (1 + 2 * t)) * (1 - 0.3 * t);
+                wave[i] = Math.max(-1.0, Math.min(1.0, v));
+            }
+            return wave;
+        }
+
+        function initDefaultData() {
+            for (let i = 1; i <= 8; i++) {
+                STATE.tables[i] = generateDefaultTable(i);
+                STATE.originalTables[i] = new Float32Array(STATE.tables[i]);
+                if (isEditableSlot(i)) {
+                    STATE.compressBaseTables[i] = new Float32Array(STATE.tables[i]);
+                    STATE.bendBaseTables[i] = new Float32Array(STATE.tables[i]);
+                    STATE.rowCompress[i] = 0;
+                    STATE.rowBend[i] = 0;
+                }
+            }
+            STATE.hasExternalHex = false;
+            STATE.rawHexLines = [];
+            STATE.fileName = '259e_tables2.hex';
+            const statusEl = document.getElementById('file-status');
+            const linesEl = document.getElementById('file-lines');
+            const uploadEl = document.getElementById('upload-label');
+            if (statusEl) { statusEl.textContent = 'Demo Set'; statusEl.className = 'text-[#ff9900] font-semibold'; }
+            if (linesEl) linesEl.textContent = '0';
+            if (uploadEl) uploadEl.textContent = 'Load HEX';
+            renderAll();
+        }
+
+        // --- Exact Intel HEX Parser ---
+        function parseIntelHex(text) {
+            STATE.lineEnding = text.includes('\r\n') ? '\r\n' : '\n';
+            let rawLines = text.split(/\r?\n/);
+            if (rawLines.length > 0 && rawLines[rawLines.length - 1] === '') {
+                rawLines.pop();
+            }
+            STATE.rawHexLines = rawLines;
+            STATE.hasExternalHex = true;
+
+            const memoryMap = new Map();
+            let extendedBase = 0;
+
+            for (let rawLine of rawLines) {
+                const line = rawLine.trim();
+                if (!line.startsWith(':') || line.length < 11) continue;
+                const byteCount = parseInt(line.substr(1, 2), 16);
+                const address = parseInt(line.substr(3, 4), 16);
+                const recordType = parseInt(line.substr(7, 2), 16);
+
+                if (recordType === 0x02 && byteCount === 2) {
+                    extendedBase = parseInt(line.substr(9, 4), 16) << 4;
+                } else if (recordType === 0x04 && byteCount === 2) {
+                    extendedBase = parseInt(line.substr(9, 4), 16) << 16;
+                } else if (recordType === 0x00) {
+                    for (let i = 0; i < byteCount; i++) {
+                        const byteVal = parseInt(line.substr(9 + i * 2, 2), 16);
+                        memoryMap.set(extendedBase + address + i, byteVal);
+                    }
+                }
+            }
+
+            STATE.tables[SINE_DRIVER_SLOT] = generateDefaultTable(SINE_DRIVER_SLOT);
+            STATE.originalTables[SINE_DRIVER_SLOT] = new Float32Array(STATE.tables[SINE_DRIVER_SLOT]);
+
+            for (let b = 2; b <= 8; b++) {
+                const startAddr = ROM_BANK_ADDRESSES[b];
+                const samples = new Float32Array(2048);
+                for (let s = 0; s < 2048; s++) {
+                    const addr = startAddr + s * 2;
+                    const hi = memoryMap.has(addr) ? memoryMap.get(addr) : 0;
+                    const lo = memoryMap.has(addr + 1) ? memoryMap.get(addr + 1) : 0;
+                    let int16 = (hi << 8) | lo;
+                    if (int16 & 0x8000) int16 -= 0x10000;
+                    samples[s] = int16ToFloat(int16);
+                }
+                STATE.tables[b] = samples;
+                STATE.originalTables[b] = new Float32Array(samples);
+                STATE.compressBaseTables[b] = new Float32Array(samples);
+                STATE.bendBaseTables[b] = new Float32Array(samples);
+                STATE.rowCompress[b] = 0;
+                STATE.rowBend[b] = 0;
+            }
+
+            const statusEl = document.getElementById('file-status');
+            const linesEl = document.getElementById('file-lines');
+            if (statusEl) { statusEl.textContent = STATE.fileName; statusEl.className = 'text-[#22c55e] font-semibold'; }
+            if (linesEl) linesEl.textContent = rawLines.length.toString();
+
+            renderAll();
+            showMessage(`Loaded ${STATE.fileName} (${rawLines.length} lines) in hardware bank order. Addresses locked for bit-exact export.`);
+        }
+
+        // --- DSP Table Transformations ---
+        function applyTableDSP(idx, op) {
+            const arr = STATE.tables[idx];
+            if (!arr || !isEditableSlot(idx)) return;
+            const copy = new Float32Array(arr);
+
+            if (op === 'fold') {
+                for (let i = 0; i < 2048; i++) arr[i] = Math.sin(copy[i] * Math.PI * 1.45);
+                showMessage(`Applied West-Coast Wavefolder to Table ${idx}.`);
+            } else if (op === 'clip') {
+                for (let i = 0; i < 2048; i++) arr[i] = Math.tanh(copy[i] * 2.2);
+                showMessage(`Applied Soft Saturation Clip to Table ${idx}.`);
+            } else if (op === 'normalize') {
+                let maxAbs = 0.0001;
+                for (let i = 0; i < 2048; i++) if (Math.abs(copy[i]) > maxAbs) maxAbs = Math.abs(copy[i]);
+                for (let i = 0; i < 2048; i++) arr[i] = Math.max(-1.0, Math.min(1.0, copy[i] / maxAbs));
+                showMessage(`Normalized Table ${idx} to full 16-bit range.`);
+            } else if (op === 'shift') {
+                const shiftAmt = 128;
+                for (let i = 0; i < 2048; i++) arr[i] = copy[(i + shiftAmt) % 2048];
+                showMessage(`Shifted phase of Table ${idx} by +128 entries.`);
+            } else if (op === 'smooth') {
+                // Option 2: Multi-Pass Gaussian Low-Pass + Peak Restoration
+                const N = 2048;
+                let peakBefore = 0;
+                for (let i = 0; i < N; i++) {
+                    const a = Math.abs(copy[i]);
+                    if (a > peakBefore) peakBefore = a;
+                }
+
+                let bufA = new Float32Array(copy);
+                let bufB = new Float32Array(N);
+                const passes = 8;
+
+                for (let p = 0; p < passes; p++) {
+                    bufB[0] = bufA[0];
+                    bufB[1] = 0.25 * bufA[0] + 0.5 * bufA[1] + 0.25 * bufA[2];
+                    for (let i = 2; i < N - 2; i++) {
+                        bufB[i] = (bufA[i - 2] + 4 * bufA[i - 1] + 6 * bufA[i] + 4 * bufA[i + 1] + bufA[i + 2]) / 16.0;
+                    }
+                    bufB[N - 2] = 0.25 * bufA[N - 3] + 0.5 * bufA[N - 2] + 0.25 * bufA[N - 1];
+                    bufB[N - 1] = bufA[N - 1];
+                    const tmp = bufA;
+                    bufA = bufB;
+                    bufB = tmp;
+                }
+
+                let peakAfter = 0;
+                for (let i = 0; i < N; i++) {
+                    const a = Math.abs(bufA[i]);
+                    if (a > peakAfter) peakAfter = a;
+                }
+
+                const restoreScale = (peakBefore > 0.0001 && peakAfter > 0.0001) ? (peakBefore / peakAfter) : 1.0;
+                for (let i = 0; i < N; i++) {
+                    arr[i] = Math.max(-1.0, Math.min(1.0, bufA[i] * restoreScale));
+                }
+                showMessage(`Smoothed Table ${idx} (8-pass Gaussian low-pass + peak restoration).`);
+            } else if (op === 'invert') {
+                for (let i = 0; i < 2048; i++) arr[i] = -copy[i];
+                showMessage(`Inverted polarity of Table ${idx}.`);
+            } else if (op === 'revert') {
+                if (STATE.originalTables[idx]) {
+                    STATE.tables[idx] = new Float32Array(STATE.originalTables[idx]);
+                    showMessage(`Reverted Table ${idx} to original loaded state.`);
+                }
+            }
+            resetTransformBases(idx);
+            drawCanvasesForTable(idx);
+            drawMiniSlotSparklines();
+        }
+
+        // --- Render Left Sidebar Clip Slots ---
+        function renderClipSlots() {
+            const list = document.getElementById('clip-slots-list');
+            if (!list) return;
+            list.innerHTML = '';
+
+            for (let idx = 1; idx <= 8; idx++) {
+                const isROM = isEditableSlot(idx);
+                const isSelected = STATE.selectedTable === idx;
+                const isPlaying = STATE.audioPlaying && STATE.auditionTable === idx;
+                const slotColor = LIVE_SLOT_COLORS[idx];
+                const bankHex = isROM ? `0x${ROM_BANK_ADDRESSES[idx].toString(16).toUpperCase()}` : 'SINE LUT';
+
+                const slotEl = document.createElement('div');
+                slotEl.className = `clip-slot flex items-center justify-between px-2 py-1.5 rounded-[2px] border cursor-pointer ${
+                    isSelected
+                        ? 'bg-[#2e2e2e] border-[#ff9900]'
+                        : 'bg-[#222222] hover:bg-[#292929] border-[#333333]'
+                }`;
+                slotEl.setAttribute('data-select-slot', idx);
+
+                slotEl.innerHTML = `
+                    <div class="flex items-center space-x-2 min-w-0">
+                        <button data-trigger-slot="${idx}" class="slot-play-btn w-5 h-5 flex items-center justify-center rounded-[2px] border flex-shrink-0 transition ${
+                            isPlaying
+                                ? 'bg-[#22c55e] text-[#141414] border-[#4ade80]'
+                                : 'bg-[#181818] hover:bg-[#333] text-[#a3a3a3] border-[#444]'
+                        }" title="${isPlaying ? 'Stop Audition' : 'Audition Table ' + idx}">
+                            ${isPlaying
+                                ? '<svg class="w-2.5 h-2.5 fill-current" viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10"/></svg>'
+                                : '<svg class="w-2.5 h-2.5 fill-current" viewBox="0 0 16 16"><polygon points="4,2 14,8 4,14"/></svg>'
+                            }
+                        </button>
+                        <span class="w-1.5 h-6 rounded-[1px] flex-shrink-0" style="background-color: ${slotColor}"></span>
+                        <div class="truncate">
+                            <div class="text-xs font-semibold ${isSelected ? 'text-white' : 'text-[#d4d4d4]'} leading-tight">
+                                ${idx}. ${isROM ? 'Bank ' + idx : 'Sine Driver'}
+                            </div>
+                            <div class="text-[10px] mono-font text-[#888]">${bankHex}</div>
+                        </div>
+                    </div>
+                    <canvas id="mini-spark-${idx}" width="54" height="22" class="bg-[#111] border border-[#333] rounded-[1px] flex-shrink-0"></canvas>
+                `;
+                list.appendChild(slotEl);
+            }
+
+            document.querySelectorAll('[data-select-slot]').forEach(el => {
+                el.addEventListener('click', (e) => {
+                    if (e.target.closest('.slot-play-btn')) return;
+                    STATE.selectedTable = parseInt(el.getAttribute('data-select-slot'));
+                    renderAll();
+                });
+            });
+
+            document.querySelectorAll('.slot-play-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const idx = parseInt(btn.getAttribute('data-trigger-slot'));
+                    toggleTableAudition(idx);
+                });
+            });
+
+            drawMiniSlotSparklines();
+        }
+
+        // --- Draw Mini Waveform Sparklines in Left Sidebar Clip Slots ---
+        function drawMiniSlotSparklines() {
+            for (let idx = 1; idx <= 8; idx++) {
+                const canvas = document.getElementById(`mini-spark-${idx}`);
+                const arr = STATE.tables[idx];
+                if (!canvas || !arr) continue;
+
+                const ctx = canvas.getContext('2d');
+                const w = canvas.width || 54;
+                const h = canvas.height || 22;
+
+                ctx.fillStyle = '#111111';
+                ctx.fillRect(0, 0, w, h);
+
+                ctx.strokeStyle = LIVE_SLOT_COLORS[idx] || '#ff9900';
+                ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                for (let x = 0; x < w; x++) {
+                    const sIdx = Math.floor((x / w) * 2048);
+                    const y = (h / 2) - (arr[sIdx] || 0) * (h * 0.42);
+                    if (x === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            }
+        }
+
+        // --- Switch Hardware Bank Slot Order (Preserving Data & Exact ROM Write-Back Addresses) ---
+        function setBankMode(newMode) {
+            if (newMode !== 'green' && newMode !== 'red') return;
+            if (STATE.bankMode === newMode) return;
+
+            const oldMap = BANK_ADDRESS_MAPS[STATE.bankMode];
+            const newMap = BANK_ADDRESS_MAPS[newMode];
+
+            // Index current slot data by physical ROM address so switching modes remaps slots without losing edits
+            const byAddrTables = {};
+            const byAddrOrig = {};
+            const byAddrCompress = {};
+            const byAddrBend = {};
+            for (let s = 2; s <= 8; s++) {
+                const addr = oldMap[s];
+                byAddrTables[addr] = STATE.tables[s];
+                byAddrOrig[addr] = STATE.originalTables[s];
+                byAddrCompress[addr] = STATE.compressBaseTables[s];
+                byAddrBend[addr] = STATE.bendBaseTables[s];
+            }
+
+            STATE.bankMode = newMode;
+            ROM_BANK_ADDRESSES = { ...newMap };
+
+            for (let s = 2; s <= 8; s++) {
+                const addr = newMap[s];
+                STATE.tables[s] = byAddrTables[addr];
+                STATE.originalTables[s] = byAddrOrig[addr];
+                STATE.compressBaseTables[s] = byAddrCompress[addr];
+                STATE.bendBaseTables[s] = byAddrBend[addr];
+            }
+
+            const greenBtn = document.getElementById('bank-mode-green');
+            const redBtn = document.getElementById('bank-mode-red');
+            if (greenBtn && redBtn) {
+                if (newMode === 'green') {
+                    greenBtn.className = 'px-2 py-0.5 rounded-[2px] bg-[#22c55e] text-[#141414] font-bold transition';
+                    redBtn.className = 'px-2 py-0.5 rounded-[2px] text-[#9ca3af] hover:text-white transition';
+                } else {
+                    redBtn.className = 'px-2 py-0.5 rounded-[2px] bg-[#ef4444] text-white font-bold transition';
+                    greenBtn.className = 'px-2 py-0.5 rounded-[2px] text-[#9ca3af] hover:text-white transition';
+                }
+            }
+
+            renderAll();
+            showMessage(`Switched to ${newMode.toUpperCase()} Bank hardware slot order (ROM write-back addresses preserved).`);
+        }
+
+        // --- Render Device Rack Modules ---
+        function renderDeviceWorkspace() {
+            const container = document.getElementById('device-workspace');
+            if (!container) return;
+            container.innerHTML = '';
+
+            const indices = STATE.viewMode === 'single' ? [STATE.selectedTable] : [1, 2, 3, 4, 5, 6, 7, 8];
+
+            indices.forEach(idx => {
+                const isROM = isEditableSlot(idx);
+                const slotColor = LIVE_SLOT_COLORS[idx];
+                const isPlaying = STATE.audioPlaying && STATE.auditionTable === idx;
+                const bankLabel = isROM
+                    ? `ROM 0x${ROM_BANK_ADDRESSES[idx].toString(16).toUpperCase()}–0x${(ROM_BANK_ADDRESSES[idx] + 0xFFF).toString(16).toUpperCase()}`
+                    : 'FIRMWARE SINE LUT (INDEX DRIVER)';
+
+                const device = document.createElement('div');
+                device.className = 'bg-[#262626] border border-[#3d3d3d] rounded-[3px] overflow-hidden shadow-lg';
+
+                device.innerHTML = `
+                    <!-- Device Title Header Bar -->
+                    <div class="bg-[#2f2f2f] border-b border-[#404040] px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center space-x-2.5">
+                            <button data-audition="${idx}" class="audition-row-btn w-5 h-5 rounded-full flex items-center justify-center border transition ${
+                                isPlaying
+                                    ? 'bg-[#ff9900] border-[#ffcc66] text-[#141414]'
+                                    : 'bg-[#1f1f1f] border-[#525252] text-[#888] hover:text-white'
+                            }" title="Device Audition Toggle">
+                                <span class="w-2 h-2 rounded-full ${isPlaying ? 'bg-[#141414]' : 'bg-current'}"></span>
+                            </button>
+                            <span class="w-2 h-4 rounded-[1px]" style="background-color: ${slotColor}"></span>
+                            <span class="text-xs font-bold tracking-wide text-white uppercase">
+                                ${isROM ? '259e Wavetable Bank ' + idx : '259e Sine Index Reference'}
+                            </span>
+                            <span class="text-[11px] mono-font text-[#9ca3af] bg-[#1c1c1c] border border-[#3a3a3a] px-2 py-0.5 rounded-[2px]">
+                                ${bankLabel}
+                            </span>
+                        </div>
+
+                        <!-- Live Device Parameter Rack Controls -->
+                        <div class="flex flex-wrap items-center gap-2 text-[11px]">
+                            <!-- Warp Control Well -->
+                            <div class="flex items-center space-x-2 bg-[#1c1c1c] border border-[#3a3a3a] px-2.5 py-1 rounded-[2px]">
+                                <span class="mono-font text-[#9ca3af]">WARP</span>
+                                <input type="range" min="0" max="100" value="${STATE.rowWarps[idx]}" data-table="${idx}" class="row-warp-slider live-slider w-24">
+                                <span id="warp-val-${idx}" class="mono-font text-[#ff9900] w-8 text-right font-bold">${STATE.rowWarps[idx]}%</span>
+                            </div>
+
+                            ${isROM ? `
+                                <!-- Non-Linear Compression Well -->
+                                <div class="flex items-center space-x-2 bg-[#1c1c1c] border border-[#3a3a3a] px-2.5 py-1 rounded-[2px]" title="Pin-locked non-linear cycle compression (+ crowds center, - crowds edges)">
+                                    <span class="mono-font text-[#9ca3af]">COMPRESS</span>
+                                    <input type="range" min="-100" max="100" value="${STATE.rowCompress[idx] || 0}" data-table="${idx}" class="row-compress-slider live-slider cyan-thumb w-24">
+                                    <span id="compress-val-${idx}" class="mono-font text-[#22d3ee] w-9 text-right font-bold">${STATE.rowCompress[idx] || 0}%</span>
+                                </div>
+
+                                <!-- Generators -->
+                                <div class="flex items-center space-x-1 bg-[#1c1c1c] border border-[#3a3a3a] p-0.5 rounded-[2px]">
+                                    <button data-harm="${idx}" class="harm-btn px-2 py-0.5 bg-[#ff9900] hover:bg-[#ffad33] text-[#141414] rounded-[2px] mono-font font-bold transition">Harm / FM / AM</button>
+                                    <button data-env="${idx}" class="env-btn px-2 py-0.5 bg-[#22d3ee] hover:bg-[#67e8f9] text-[#141414] rounded-[2px] mono-font font-bold transition">Envelope</button>
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+
+                    <!-- Device Body: Dual Live Oscilloscope Wells + Shaper Strip -->
+                    <div class="p-3 space-y-3">
+                        <div class="grid grid-cols-1 xl:grid-cols-2 gap-3">
+                            <!-- Left Scope: Transfer Table -->
+                            <div class="bg-[#181818] border border-[#353535] rounded-[2px] p-2.5 flex flex-col">
+                                <div class="flex justify-between items-center text-[11px] mono-font mb-1.5 px-0.5">
+                                    <span class="text-[#d4d4d4] font-semibold">TRANSFER CURVE ${isROM ? '• DRAWABLE' : '• READ-ONLY'}</span>
+                                    <span id="left-info-${idx}" class="text-[#ff9900]">SPAN: 410 PTS</span>
+                                </div>
+                                <div class="relative w-full ${STATE.viewMode === 'single' ? 'h-64' : 'h-40'} bg-[#101010] border border-[#2c2c2c] rounded-[1px] overflow-hidden">
+                                    <canvas id="canvas-transfer-${idx}" data-table="${idx}" class="w-full h-full block ${isROM ? 'cursor-crosshair' : ''}"></canvas>
+                                </div>
+                            </div>
+
+                            <!-- Right Scope: Firmware Output -->
+                            <div class="bg-[#181818] border border-[#353535] rounded-[2px] p-2.5 flex flex-col">
+                                <div class="flex justify-between items-center text-[11px] mono-font mb-1.5 px-0.5">
+                                    <span id="right-title-${idx}" class="text-[#d4d4d4] font-semibold">OSCILLATOR OUTPUT &bull; WARP ${STATE.rowWarps[idx]}%</span>
+                                    <span id="right-info-${idx}" class="text-[#22d3ee]">INDEX: 819–1228</span>
+                                </div>
+                                <div class="relative w-full ${STATE.viewMode === 'single' ? 'h-64' : 'h-40'} bg-[#101010] border border-[#2c2c2c] rounded-[1px] overflow-hidden">
+                                    <canvas id="canvas-output-${idx}" class="w-full h-full block"></canvas>
+                                </div>
+                            </div>
+                        </div>
+
+                        ${isROM ? `
+                            <!-- Live Device Bottom Shaper Strip -->
+                            <div class="bg-[#1d1d1d] border border-[#363636] rounded-[2px] px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] mono-font">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="text-[#888] font-bold mr-1">SHAPER DSP:</span>
+                                    <button data-dsp="fold" data-idx="${idx}" class="dsp-btn px-2 py-0.5 bg-[#2a2a2a] hover:bg-[#383838] text-[#e5e5e5] border border-[#424242] rounded-[2px] transition">Wavefold</button>
+                                    <button data-dsp="clip" data-idx="${idx}" class="dsp-btn px-2 py-0.5 bg-[#2a2a2a] hover:bg-[#383838] text-[#e5e5e5] border border-[#424242] rounded-[2px] transition">Soft Clip</button>
+                                    <button data-dsp="normalize" data-idx="${idx}" class="dsp-btn px-2 py-0.5 bg-[#2a2a2a] hover:bg-[#383838] text-[#e5e5e5] border border-[#424242] rounded-[2px] transition">Normalize</button>
+                                    <button data-dsp="shift" data-idx="${idx}" class="dsp-btn px-2 py-0.5 bg-[#2a2a2a] hover:bg-[#383838] text-[#e5e5e5] border border-[#424242] rounded-[2px] transition">Phase +128</button>
+                                    <button data-dsp="smooth" data-idx="${idx}" class="dsp-btn px-2 py-0.5 bg-[#2a2a2a] hover:bg-[#383838] text-[#e5e5e5] border border-[#424242] rounded-[2px] transition">Smooth</button>
+                                    <button data-dsp="invert" data-idx="${idx}" class="dsp-btn px-2 py-0.5 bg-[#2a2a2a] hover:bg-[#383838] text-[#e5e5e5] border border-[#424242] rounded-[2px] transition">Invert</button>
+
+                                    <div class="h-4 w-[1px] bg-[#383838] mx-1"></div>
+
+                                    <!-- Non-Destructive Bipolar Parabolic Bend + Peak Stretching Control -->
+                                    <div class="flex items-center space-x-2 bg-[#141414] border border-[#3a3a3a] px-2 py-0.5 rounded-[2px]" title="Bipolar parabolic bend (-100% to +100%) with positive/negative zero-crossing peak stretching to +/-100%">
+                                        <span class="text-[#ff9900] font-semibold">BEND</span>
+                                        <input type="range" min="-100" max="100" value="${STATE.rowBend[idx] || 0}" data-table="${idx}" class="row-bend-slider live-slider w-24">
+                                        <span id="bend-val-${idx}" class="text-[#ff9900] w-9 text-right font-bold">${STATE.rowBend[idx] || 0}%</span>
+                                    </div>
+                                </div>
+                                <button data-dsp="revert" data-idx="${idx}" class="dsp-btn px-2.5 py-0.5 bg-[#2a2a2a] hover:bg-red-900/50 text-[#a3a3a3] hover:text-red-300 border border-[#424242] rounded-[2px] transition">Revert Original</button>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+                container.appendChild(device);
+            });
+
+            attachDynamicListeners();
+            redrawAllCanvases();
+        }
+
+        function renderAll() {
+            renderClipSlots();
+            renderDeviceWorkspace();
+            updateTransportButtonsUI();
+        }
+
+        // --- Canvas Rendering (Vector Grid + Amber/Cyan Traces) ---
+        function drawCanvasesForTable(idx) {
+            const tableData = STATE.tables[idx];
+            if (!tableData) return;
+
+            const { currentWarp, centerIdx, halfSpan, startIdx, endIdx, spanCount } = getScanGeometry(idx);
+
+            const warpValEl = document.getElementById(`warp-val-${idx}`);
+            if (warpValEl) warpValEl.textContent = `${currentWarp}%`;
+
+            const leftInfoEl = document.getElementById(`left-info-${idx}`);
+            if (leftInfoEl) leftInfoEl.textContent = `SPAN: ${spanCount} PTS`;
+
+            // Scale visible cycles across the scope relative to the 55Hz reference window (1 cycle at 55Hz -> ~18.18 cycles at 1000Hz)
+            const cyclesDisplayed = Math.max(1.0, STATE.auditionFreq / 55.0);
+
+            const rightTitleEl = document.getElementById(`right-title-${idx}`);
+            if (rightTitleEl) rightTitleEl.textContent = `OSCILLATOR OUTPUT • WARP ${currentWarp}% • ${STATE.auditionFreq}Hz`;
+
+            const rightInfoEl = document.getElementById(`right-info-${idx}`);
+            if (rightInfoEl) rightInfoEl.textContent = `INDEX: ${startIdx}–${endIdx} (${cyclesDisplayed.toFixed(1)} CYC)`;
+
+            // 1. Left Canvas (Transfer Table)
+            const cTransfer = document.getElementById(`canvas-transfer-${idx}`);
+            if (cTransfer) {
+                const ctx = cTransfer.getContext('2d');
+                const width = cTransfer.parentElement.clientWidth || 400;
+                const height = cTransfer.parentElement.clientHeight || 160;
+                cTransfer.width = width;
+                cTransfer.height = height;
+
+                ctx.fillStyle = '#101010';
+                ctx.fillRect(0, 0, width, height);
+
+                ctx.strokeStyle = '#1d1d1d';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                for (let g = 1; g < 8; g++) {
+                    const gx = (g / 8) * width;
+                    ctx.moveTo(gx, 0); ctx.lineTo(gx, height);
+                }
+                ctx.moveTo(0, height * 0.25); ctx.lineTo(width, height * 0.25);
+                ctx.moveTo(0, height * 0.75); ctx.lineTo(width, height * 0.75);
+                ctx.stroke();
+
+                ctx.strokeStyle = '#2d2d2d';
+                ctx.beginPath();
+                ctx.moveTo(0, height / 2); ctx.lineTo(width, height / 2);
+                ctx.moveTo(width / 2, 0); ctx.lineTo(width / 2, height);
+                ctx.stroke();
+
+                const xStart = (startIdx / 2048) * width;
+                const xEnd = ((endIdx + 1) / 2048) * width;
+                ctx.fillStyle = 'rgba(255, 153, 0, 0.10)';
+                ctx.fillRect(xStart, 0, Math.max(2, xEnd - xStart), height);
+
+                ctx.strokeStyle = 'rgba(255, 153, 0, 0.55)';
+                ctx.beginPath();
+                ctx.moveTo(xStart, 0); ctx.lineTo(xStart, height);
+                ctx.moveTo(xEnd, 0); ctx.lineTo(xEnd, height);
+                ctx.stroke();
+
+                ctx.strokeStyle = isEditableSlot(idx) ? '#ff9900' : '#22d3ee';
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                for (let x = 0; x < width; x++) {
+                    const dataIdx = Math.floor((x / width) * 2048);
+                    const sample = tableData[dataIdx] || 0;
+                    const y = (height / 2) - (sample * (height * 0.42));
+                    if (x === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            }
+
+            // 2. Right Canvas (Direct Firmware LUT Output)
+            const cOutput = document.getElementById(`canvas-output-${idx}`);
+            if (cOutput) {
+                const ctx = cOutput.getContext('2d');
+                const width = cOutput.parentElement.clientWidth || 400;
+                const height = cOutput.parentElement.clientHeight || 160;
+                cOutput.width = width;
+                cOutput.height = height;
+
+                ctx.fillStyle = '#101010';
+                ctx.fillRect(0, 0, width, height);
+
+                ctx.strokeStyle = '#1d1d1d';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                for (let g = 1; g < 8; g++) {
+                    const gx = (g / 8) * width;
+                    ctx.moveTo(gx, 0); ctx.lineTo(gx, height);
+                }
+                ctx.stroke();
+
+                ctx.strokeStyle = '#2d2d2d';
+                ctx.beginPath();
+                ctx.moveTo(0, height / 2); ctx.lineTo(width, height / 2);
+                ctx.moveTo(width / 2, 0); ctx.lineTo(width / 2, height);
+                ctx.stroke();
+
+                const sineLut = STATE.tables[SINE_DRIVER_SLOT];
+                const outSamples = new Float32Array(width);
+                let peak = 0.001;
+
+                for (let x = 0; x < width; x++) {
+                    const normPos = x / Math.max(1, width - 1);
+                    const wrappedPhase = (normPos * cyclesDisplayed) % 1.0;
+                    const sineIdx = Math.floor(wrappedPhase * 2048) % 2048;
+                    const sineVal = sineLut ? sineLut[sineIdx] : Math.sin(wrappedPhase * 2.0 * Math.PI);
+                    const rawLutIdx = Math.round(centerIdx + sineVal * halfSpan);
+                    const lutIdx = Math.min(2047, Math.max(0, rawLutIdx));
+                    const val = tableData[lutIdx] !== undefined ? tableData[lutIdx] : 0;
+                    outSamples[x] = val;
+                    if (Math.abs(val) > peak) peak = Math.abs(val);
+                }
+
+                const scale = (height * 0.42) / Math.max(1.0, peak);
+                ctx.strokeStyle = '#22d3ee';
+                ctx.lineWidth = 2.0;
+                ctx.beginPath();
+                for (let x = 0; x < width; x++) {
+                    const y = (height / 2) - (outSamples[x] * scale);
+                    if (x === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            }
+        }
+
+        function redrawAllCanvases() {
+            const indices = STATE.viewMode === 'single' ? [STATE.selectedTable] : [1, 2, 3, 4, 5, 6, 7, 8];
+            indices.forEach(idx => drawCanvasesForTable(idx));
+        }
+
+        // --- Freehand Drawing ---
+        function applyCanvasDraw(canvas, clientX, clientY) {
+            const idx = parseInt(canvas.getAttribute('data-table'));
+            if (!isEditableSlot(idx) || !STATE.tables[idx]) return;
+
+            const rect = canvas.getBoundingClientRect();
+            const normX = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+            const normY = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+
+            const sampleIdx = Math.min(2047, Math.floor(normX * 2048));
+            const sampleVal = Math.max(-1.0, Math.min(1.0, ((0.5 - normY) / 0.42)));
+
+            const arr = STATE.tables[idx];
+            if (STATE.lastDrawIdx !== null && STATE.drawingTable === idx) {
+                const start = Math.min(STATE.lastDrawIdx, sampleIdx);
+                const end = Math.max(STATE.lastDrawIdx, sampleIdx);
+                for (let i = start; i <= end; i++) {
+                    const t = (i - STATE.lastDrawIdx) / (sampleIdx - STATE.lastDrawIdx || 1);
+                    arr[i] = STATE.lastDrawVal + t * (sampleVal - STATE.lastDrawVal);
+                }
+            } else {
+                arr[sampleIdx] = sampleVal;
+            }
+
+            STATE.lastDrawIdx = sampleIdx;
+            STATE.lastDrawVal = sampleVal;
+            resetTransformBases(idx);
+            drawCanvasesForTable(idx);
+            drawMiniSlotSparklines();
+        }
+
+        // --- Harmonic Additive, FM & AM Modal ---
+        function setHarmonicModalMode(mode) {
+            STATE.harmMode = mode;
+            const addTab = document.getElementById('harm-mode-add');
+            const fmTab = document.getElementById('harm-mode-fm');
+            const amTab = document.getElementById('harm-mode-am');
+            const modControls = document.getElementById('harm-mod-controls');
+            const depthLabel = document.getElementById('harm-mod-depth-label');
+            const amBipolarWrap = document.getElementById('harm-am-bipolar-wrap');
+            const modHelp = document.getElementById('harm-mod-help');
+            const addBtn = document.getElementById('harm-add-btn');
+            const descEl = document.getElementById('harm-mode-desc');
+
+            const inactiveCls = 'px-2.5 py-1 rounded-[2px] bg-[#2c2c2c] text-[#a3a3a3] border border-[#424242] hover:text-white transition';
+            const activeAmberCls = 'px-2.5 py-1 rounded-[2px] bg-[#ff9900] text-[#141414] font-bold transition';
+            const activeCyanCls = 'px-2.5 py-1 rounded-[2px] bg-[#22d3ee] text-[#141414] font-bold transition';
+
+            if (mode === 'fm') {
+                if (addTab) addTab.className = inactiveCls;
+                if (fmTab) fmTab.className = activeAmberCls;
+                if (amTab) amTab.className = inactiveCls;
+                if (modControls) modControls.classList.remove('hidden');
+                if (depthLabel) depthLabel.textContent = 'FM MODULATION INDEX:';
+                if (amBipolarWrap) amBipolarWrap.classList.add('hidden');
+                if (modHelp) {
+                    modHelp.innerHTML = '<strong>Apply FM to Table:</strong> Phase-modulates the existing table (carrier) with the harmonic operator.<br><strong>Write New Table:</strong> Generates a pure sine carrier modulated by the harmonic operator.';
+                }
+                if (addBtn) addBtn.textContent = 'Apply FM to Table';
+                if (descEl) descEl.textContent = 'Set modulator harmonic amplitudes (H1 fundamental, H2–H8 harmonics, 0%–100%) and cycles, then FM-modulate the active table or write a new FM sine table.';
+            } else if (mode === 'am') {
+                if (addTab) addTab.className = inactiveCls;
+                if (fmTab) fmTab.className = inactiveCls;
+                if (amTab) amTab.className = activeCyanCls;
+                if (modControls) modControls.classList.remove('hidden');
+                if (depthLabel) depthLabel.textContent = 'AM MODULATION DEPTH:';
+                if (amBipolarWrap) amBipolarWrap.classList.remove('hidden');
+                if (modHelp) {
+                    modHelp.innerHTML = '<strong>Apply AM to Table:</strong> Existing table acts as carrier; H1–H8 harmonic waveform modulates its amplitude by the AM Depth %.<br><strong>Write New Table:</strong> Generates a pure sine carrier amplitude-modulated by H1–H8.';
+                }
+                if (addBtn) addBtn.textContent = 'Apply AM to Table';
+                if (descEl) descEl.textContent = 'Set modulator harmonic amplitudes (H1 fundamental, H2–H8 harmonics, 0%–100%), cycles, and AM depth %, then amplitude-modulate the active table or write a new AM sine table.';
+            } else {
+                if (addTab) addTab.className = activeAmberCls;
+                if (fmTab) fmTab.className = inactiveCls;
+                if (amTab) amTab.className = inactiveCls;
+                if (modControls) modControls.classList.add('hidden');
+                if (addBtn) addBtn.textContent = 'Add to Table';
+                if (descEl) descEl.textContent = 'Adjust harmonic amplitudes (H1 fundamental, H2–H8 harmonics, 0%–100%) and cycle count, then sum onto or overwrite the active wavetable.';
+            }
+        }
+
+        function openHarmonicModal(idx) {
+            STATE.harmTargetTable = idx;
+            const numEl = document.getElementById('harm-table-num');
+            if (numEl) numEl.textContent = idx;
+            const container = document.getElementById('harmonic-sliders');
+            if (!container) return;
+            container.innerHTML = '';
+
+            for (let h = 0; h < 8; h++) {
+                const ampPct = Math.max(0, Math.min(100, Math.round(Math.abs(STATE.harmonics[h]) * 100)));
+                STATE.harmonics[h] = ampPct / 100;
+                const col = document.createElement('div');
+                col.className = 'bg-[#1a1a1a] border border-[#383838] rounded-[2px] p-1.5 flex flex-col items-center';
+                col.innerHTML = `
+                    <span class="text-[11px] text-[#ff9900] mono-font font-bold mb-0.5">H${h + 1}</span>
+                    <span class="text-[9px] text-[#737373] mono-font mb-1">${h === 0 ? 'FUND' : (h + 1) + 'x'}</span>
+                    <input type="range" min="0" max="100" value="${ampPct}" data-harm-idx="${h}" class="harm-slider live-slider w-full">
+                    <span id="harm-readout-${h}" class="text-[10px] text-[#9ca3af] mono-font mt-1">${ampPct}%</span>
+                `;
+                container.appendChild(col);
+            }
+
+            document.querySelectorAll('.harm-slider').forEach(sl => {
+                sl.addEventListener('input', (e) => {
+                    const hIdx = parseInt(e.target.getAttribute('data-harm-idx'));
+                    const val = Math.max(0, Math.min(100, parseInt(e.target.value)));
+                    STATE.harmonics[hIdx] = val / 100;
+                    const ro = document.getElementById(`harm-readout-${hIdx}`);
+                    if (ro) ro.textContent = `${val}%`;
+                });
+            });
+
+            setHarmonicModalMode(STATE.harmMode);
+            const modal = document.getElementById('harmonic-modal');
+            if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+        }
+
+        function closeHarmonicModal() {
+            const modal = document.getElementById('harmonic-modal');
+            if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+        }
+
+        function updateHarmonicSlidersUI() {
+            for (let h = 0; h < 8; h++) {
+                const sl = document.querySelector(`.harm-slider[data-harm-idx="${h}"]`);
+                const ro = document.getElementById(`harm-readout-${h}`);
+                const pct = Math.max(0, Math.min(100, Math.round(Math.abs(STATE.harmonics[h]) * 100)));
+                STATE.harmonics[h] = pct / 100;
+                if (sl) sl.value = pct;
+                if (ro) ro.textContent = `${pct}%`;
+            }
+        }
+
+        document.getElementById('harm-mode-add')?.addEventListener('click', () => setHarmonicModalMode('add'));
+        document.getElementById('harm-mode-fm')?.addEventListener('click', () => setHarmonicModalMode('fm'));
+        document.getElementById('harm-mode-am')?.addEventListener('click', () => setHarmonicModalMode('am'));
+
+        document.getElementById('harm-fm-depth')?.addEventListener('input', (e) => {
+            const valEl = document.getElementById('harm-fm-depth-val');
+            if (valEl) valEl.textContent = `${e.target.value}%`;
+        });
+
+        document.getElementById('harm-preset-sine')?.addEventListener('click', () => {
+            for (let h = 0; h < 8; h++) STATE.harmonics[h] = (h === 0) ? 1.0 : 0;
+            updateHarmonicSlidersUI();
+        });
+
+        document.getElementById('harm-preset-saw')?.addEventListener('click', () => {
+            for (let h = 0; h < 8; h++) STATE.harmonics[h] = 1.0 / (h + 1);
+            updateHarmonicSlidersUI();
+        });
+
+        document.getElementById('harm-preset-sq')?.addEventListener('click', () => {
+            for (let h = 0; h < 8; h++) STATE.harmonics[h] = (h % 2 === 0) ? 1.0 / (h + 1) : 0;
+            updateHarmonicSlidersUI();
+        });
+
+        document.getElementById('harm-preset-tri')?.addEventListener('click', () => {
+            for (let h = 0; h < 8; h++) {
+                STATE.harmonics[h] = (h % 2 === 0) ? (1.0 / ((h + 1) * (h + 1))) : 0;
+            }
+            updateHarmonicSlidersUI();
+        });
+
+        function buildHarmonicWaveform() {
+            const cycles = Math.max(1, Math.min(64, parseFloat(document.getElementById('harm-cycles-input')?.value || '8') || 8));
+            let peak = 0.0001;
+            const temp = new Float32Array(2048);
+            for (let i = 0; i < 2048; i++) {
+                const phase = (i / 2048) * cycles * 2.0 * Math.PI;
+                let sum = 0;
+                for (let h = 0; h < 8; h++) {
+                    const amp = Math.max(0, Math.min(1, STATE.harmonics[h]));
+                    sum += amp * Math.sin(phase * (h + 1));
+                }
+                temp[i] = sum;
+                if (Math.abs(sum) > peak) peak = Math.abs(sum);
+            }
+            // Peak-normalize to [-1.0, +1.0]
+            for (let i = 0; i < 2048; i++) temp[i] = temp[i] / peak;
+            return { wave: temp, cycles };
+        }
+
+        document.getElementById('harm-add-btn')?.addEventListener('click', () => {
+            const idx = STATE.harmTargetTable;
+            const arr = STATE.tables[idx];
+            if (!arr) return;
+            const { wave, cycles } = buildHarmonicWaveform();
+            const N = 2048;
+
+            if (STATE.harmMode === 'fm') {
+                const depthNorm = parseInt(document.getElementById('harm-fm-depth')?.value || '50') / 100.0;
+                const copy = new Float32Array(arr);
+                const maxDeviation = depthNorm * (N / Math.max(1, cycles));
+                for (let i = 0; i < N; i++) {
+                    let modIdx = (i + wave[i] * maxDeviation) % N;
+                    if (modIdx < 0) modIdx += N;
+                    const i0 = Math.floor(modIdx);
+                    const i1 = (i0 + 1) % N;
+                    const frac = modIdx - i0;
+                    arr[i] = copy[i0] * (1.0 - frac) + copy[i1] * frac;
+                }
+                resetTransformBases(idx);
+                drawCanvasesForTable(idx);
+                drawMiniSlotSparklines();
+                closeHarmonicModal();
+                showMessage(`Applied ${cycles}-cycle FM modulation (${Math.round(depthNorm * 100)}% depth) to Table ${idx}.`);
+            } else if (STATE.harmMode === 'am') {
+                const depthNorm = parseInt(document.getElementById('harm-fm-depth')?.value || '50') / 100.0;
+                const isBipolar = Boolean(document.getElementById('harm-am-bipolar')?.checked);
+                for (let i = 0; i < N; i++) {
+                    // Unipolar AM envelope maps wave [-1..1] -> [0..1]; Bipolar Ring Mod uses wave [-1..1] directly
+                    const modSignal = isBipolar ? wave[i] : (0.5 + 0.5 * wave[i]);
+                    const env = (1.0 - depthNorm) + depthNorm * modSignal;
+                    arr[i] = Math.max(-1.0, Math.min(1.0, arr[i] * env));
+                }
+                resetTransformBases(idx);
+                drawCanvasesForTable(idx);
+                drawMiniSlotSparklines();
+                closeHarmonicModal();
+                showMessage(`Applied ${cycles}-cycle ${isBipolar ? 'bipolar ring' : 'unipolar'} AM (${Math.round(depthNorm * 100)}% depth) to Table ${idx}.`);
+            } else {
+                for (let i = 0; i < N; i++) arr[i] = Math.max(-1.0, Math.min(1.0, arr[i] + wave[i]));
+                resetTransformBases(idx);
+                drawCanvasesForTable(idx);
+                drawMiniSlotSparklines();
+                closeHarmonicModal();
+                showMessage(`Added ${cycles}-cycle harmonics to existing Table ${idx}.`);
+            }
+        });
+
+        document.getElementById('harm-apply-btn')?.addEventListener('click', () => {
+            const idx = STATE.harmTargetTable;
+            const arr = STATE.tables[idx];
+            if (!arr) return;
+            const { wave, cycles } = buildHarmonicWaveform();
+            const N = 2048;
+
+            if (STATE.harmMode === 'fm') {
+                const depthNorm = parseInt(document.getElementById('harm-fm-depth')?.value || '50') / 100.0;
+                const beta = depthNorm * 2.0 * Math.PI;
+                for (let i = 0; i < N; i++) {
+                    const carrierPhase = (i / N) * cycles * 2.0 * Math.PI;
+                    arr[i] = Math.sin(carrierPhase + beta * wave[i]);
+                }
+                resetTransformBases(idx);
+                drawCanvasesForTable(idx);
+                drawMiniSlotSparklines();
+                closeHarmonicModal();
+                showMessage(`Generated new ${cycles}-cycle FM sine table (${Math.round(depthNorm * 100)}% depth) in Table ${idx}.`);
+            } else if (STATE.harmMode === 'am') {
+                const depthNorm = parseInt(document.getElementById('harm-fm-depth')?.value || '50') / 100.0;
+                const isBipolar = Boolean(document.getElementById('harm-am-bipolar')?.checked);
+                for (let i = 0; i < N; i++) {
+                    const carrier = Math.sin((i / N) * cycles * 2.0 * Math.PI);
+                    const modSignal = isBipolar ? wave[i] : (0.5 + 0.5 * wave[i]);
+                    const env = (1.0 - depthNorm) + depthNorm * modSignal;
+                    arr[i] = Math.max(-1.0, Math.min(1.0, carrier * env));
+                }
+                resetTransformBases(idx);
+                drawCanvasesForTable(idx);
+                drawMiniSlotSparklines();
+                closeHarmonicModal();
+                showMessage(`Generated new ${cycles}-cycle ${isBipolar ? 'bipolar ring' : 'unipolar'} AM sine table (${Math.round(depthNorm * 100)}% depth) in Table ${idx}.`);
+            } else {
+                for (let i = 0; i < N; i++) arr[i] = wave[i];
+                resetTransformBases(idx);
+                drawCanvasesForTable(idx);
+                drawMiniSlotSparklines();
+                closeHarmonicModal();
+                showMessage(`Wrote new ${cycles}-cycle harmonic waveform to Table ${idx}.`);
+            }
+        });
+
+        document.getElementById('close-harm-modal')?.addEventListener('click', closeHarmonicModal);
+        document.getElementById('harm-cancel-btn')?.addEventListener('click', closeHarmonicModal);
+
+        // --- Env Gen Modal (Amplitude Modulator) ---
+        function openEnvModal(idx) {
+            STATE.envTargetTable = idx;
+            const numEl = document.getElementById('env-table-num');
+            if (numEl) numEl.textContent = idx;
+            const modal = document.getElementById('env-modal');
+            if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+        }
+
+        function closeEnvModal() {
+            const modal = document.getElementById('env-modal');
+            if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+        }
+
+        ['atk', 'dec', 'sus'].forEach(param => {
+            document.getElementById(`env-${param}`)?.addEventListener('input', (e) => {
+                const valEl = document.getElementById(`env-${param}-val`);
+                if (valEl) valEl.textContent = `${e.target.value}%`;
+            });
+        });
+
+        document.getElementById('env-apply-btn')?.addEventListener('click', () => {
+            const idx = STATE.envTargetTable;
+            const arr = STATE.tables[idx];
+            if (!arr) return;
+            const shape = document.getElementById('env-shape-select')?.value || 'adsr';
+            const cycles = Math.max(1, Math.min(64, parseFloat(document.getElementById('env-cycles-input')?.value || '1') || 1));
+            const isBipolar = Boolean(document.getElementById('env-bipolar-check')?.checked);
+            const atkRatio = parseInt(document.getElementById('env-atk')?.value || '20') / 100;
+            const decRatio = parseInt(document.getElementById('env-dec')?.value || '30') / 100;
+            const susLevel = parseInt(document.getElementById('env-sus')?.value || '50') / 100;
+
+            const N = 2048;
+            for (let i = 0; i < N; i++) {
+                const t = ((i / N) * cycles) % 1.0;
+                let unipolarGain = 1.0;
+                if (shape === 'adsr') {
+                    const atkEnd = atkRatio;
+                    const decEnd = atkEnd + decRatio;
+                    if (t <= atkEnd) unipolarGain = t / Math.max(0.001, atkEnd);
+                    else if (t <= decEnd) {
+                        const dt = (t - atkEnd) / Math.max(0.001, (decEnd - atkEnd));
+                        unipolarGain = 1.0 - dt * (1.0 - susLevel);
+                    } else {
+                        unipolarGain = susLevel * (1.0 - (t - decEnd) / Math.max(0.001, (1.0 - decEnd)));
+                    }
+                } else if (shape === 'exp') unipolarGain = Math.exp(-t * 5.0);
+                else if (shape === 'ramp') unipolarGain = t;
+                else if (shape === 'pulse') unipolarGain = t < (atkRatio * 0.8) ? 1.0 : 0.0;
+                else if (shape === 'sine') unipolarGain = 0.5 + 0.5 * Math.sin(t * 2.0 * Math.PI);
+                else if (shape === 'saw') unipolarGain = 1.0 - t;
+                else if (shape === 'tri') unipolarGain = t < 0.5 ? (t * 2.0) : (2.0 - t * 2.0);
+
+                unipolarGain = Math.max(0.0, Math.min(1.0, unipolarGain));
+                let modGain = unipolarGain;
+                if (isBipolar) {
+                    modGain = (shape === 'sine') ? Math.sin(t * 2.0 * Math.PI) : (unipolarGain * 2.0 - 1.0);
+                }
+                arr[i] = Math.max(-1.0, Math.min(1.0, arr[i] * modGain));
+            }
+
+            resetTransformBases(idx);
+            drawCanvasesForTable(idx);
+            drawMiniSlotSparklines();
+            closeEnvModal();
+            showMessage(`Applied ${cycles}-cycle ${isBipolar ? 'bipolar' : 'unipolar'} ${shape.toUpperCase()} AM to Table ${idx}.`);
+        });
+
+        document.getElementById('close-env-modal')?.addEventListener('click', closeEnvModal);
+        document.getElementById('env-cancel-btn')?.addEventListener('click', closeEnvModal);
+
+        // --- Live WebAudio Wavetable Audition ---
+        function startAudioEngine() {
+            if (!STATE.audioCtx) STATE.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (STATE.audioCtx.state === 'suspended') STATE.audioCtx.resume();
+            if (STATE.audioNode) return;
+
+            const bufferSize = 2048;
+            const scriptNode = STATE.audioCtx.createScriptProcessor(bufferSize, 0, 1);
+            scriptNode.onaudioprocess = (e) => {
+                const out = e.outputBuffer.getChannelData(0);
+                const sr = STATE.audioCtx.sampleRate;
+                const idx = STATE.auditionTable;
+                const tableData = STATE.tables[idx];
+                const sineLut = STATE.tables[SINE_DRIVER_SLOT];
+                const { centerIdx, halfSpan } = getScanGeometry(idx);
+                const phaseInc = STATE.auditionFreq / sr;
+
+                for (let i = 0; i < bufferSize; i++) {
+                    STATE.audioPhase += phaseInc;
+                    if (STATE.audioPhase >= 1.0) STATE.audioPhase -= 1.0;
+                    const sineIdx = Math.floor(STATE.audioPhase * 2048) % 2048;
+                    const sineVal = sineLut ? sineLut[sineIdx] : Math.sin(STATE.audioPhase * 2.0 * Math.PI);
+                    const rawLutIdx = Math.round(centerIdx + sineVal * halfSpan);
+                    const lutIdx = Math.min(2047, Math.max(0, rawLutIdx));
+                    const val = (tableData && tableData[lutIdx] !== undefined) ? tableData[lutIdx] : sineVal;
+                    out[i] = val * 0.22;
+                }
+            };
+
+            scriptNode.connect(STATE.audioCtx.destination);
+            STATE.audioNode = scriptNode;
+            STATE.audioPlaying = true;
+        }
+
+        function stopAudioEngine() {
+            if (STATE.audioNode) {
+                STATE.audioNode.disconnect();
+                STATE.audioNode = null;
+            }
+            STATE.audioPlaying = false;
+        }
+
+        function updateTransportButtonsUI() {
+            const playBtn = document.getElementById('transport-play-btn');
+            const playLbl = document.getElementById('transport-play-label');
+            if (playBtn && playLbl) {
+                if (STATE.audioPlaying) {
+                    playBtn.className = 'px-2.5 py-1 bg-[#22c55e] text-[#141414] border border-[#4ade80] rounded-[2px] flex items-center space-x-1.5 font-bold transition';
+                    playLbl.textContent = `PLAYING T${STATE.auditionTable}`;
+                } else {
+                    playBtn.className = 'px-2.5 py-1 bg-[#2e2e2e] hover:bg-[#3a3a3a] text-[#e5e5e5] border border-[#4a4a4a] rounded-[2px] flex items-center space-x-1.5 font-semibold transition';
+                    playLbl.textContent = 'AUDITION';
+                }
+            }
+        }
+
+        function toggleTableAudition(idx) {
+            if (STATE.audioPlaying && STATE.auditionTable === idx) {
+                stopAudioEngine();
+                renderAll();
+                showMessage('Stopped audio audition.');
+            } else {
+                STATE.auditionTable = idx;
+                STATE.selectedTable = idx;
+                startAudioEngine();
+                renderAll();
+                showMessage(`Auditioning Table ${idx} at ${STATE.auditionFreq}Hz.`);
+            }
+        }
+
+        document.getElementById('transport-play-btn')?.addEventListener('click', () => {
+            if (!STATE.audioPlaying) {
+                STATE.auditionTable = STATE.selectedTable;
+                startAudioEngine();
+                renderAll();
+                showMessage(`Auditioning Table ${STATE.auditionTable} at ${STATE.auditionFreq}Hz.`);
+            }
+        });
+
+        document.getElementById('transport-stop-btn')?.addEventListener('click', () => {
+            if (STATE.audioPlaying) {
+                stopAudioEngine();
+                renderAll();
+                showMessage('Stopped audio audition.');
+            }
+        });
+
+        document.getElementById('audition-freq-slider')?.addEventListener('input', (e) => {
+            STATE.auditionFreq = parseInt(e.target.value);
+            const lbl = document.getElementById('audition-freq-val');
+            if (lbl) lbl.textContent = `${STATE.auditionFreq}Hz`;
+            redrawAllCanvases();
+        });
+
+        // --- Dynamic Device Event Listeners ---
+        function attachDynamicListeners() {
+            document.querySelectorAll('.audition-row-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const idx = parseInt(e.currentTarget.getAttribute('data-audition'));
+                    toggleTableAudition(idx);
+                });
+            });
+
+            document.querySelectorAll('.row-warp-slider').forEach(slider => {
+                slider.addEventListener('input', (e) => {
+                    const idx = parseInt(e.target.getAttribute('data-table'));
+                    STATE.rowWarps[idx] = parseInt(e.target.value);
+                    drawCanvasesForTable(idx);
+                });
+            });
+
+            document.querySelectorAll('.row-compress-slider').forEach(slider => {
+                slider.addEventListener('input', (e) => {
+                    const idx = parseInt(e.target.getAttribute('data-table'));
+                    const val = parseInt(e.target.value);
+                    STATE.rowCompress[idx] = val;
+                    const valEl = document.getElementById(`compress-val-${idx}`);
+                    if (valEl) valEl.textContent = `${val}%`;
+                    applyNonLinearCompression(idx, val);
+                });
+            });
+
+            document.querySelectorAll('.row-bend-slider').forEach(slider => {
+                slider.addEventListener('input', (e) => {
+                    const idx = parseInt(e.target.getAttribute('data-table'));
+                    const val = parseInt(e.target.value);
+                    STATE.rowBend[idx] = val;
+                    const valEl = document.getElementById(`bend-val-${idx}`);
+                    if (valEl) valEl.textContent = `${val}%`;
+                    applyTableBend(idx, val);
+                });
+            });
+
+            document.querySelectorAll('.dsp-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const op = e.target.getAttribute('data-dsp');
+                    const idx = parseInt(e.target.getAttribute('data-idx'));
+                    applyTableDSP(idx, op);
+                });
+            });
+
+            document.querySelectorAll('.harm-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const idx = parseInt(e.target.getAttribute('data-harm'));
+                    openHarmonicModal(idx);
+                });
+            });
+
+            document.querySelectorAll('.env-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const idx = parseInt(e.target.getAttribute('data-env'));
+                    openEnvModal(idx);
+                });
+            });
+
+            const indices = STATE.viewMode === 'single' ? [STATE.selectedTable] : [2, 3, 4, 5, 6, 7, 8];
+            indices.forEach(idx => {
+                if (!isEditableSlot(idx)) return;
+                const canvas = document.getElementById(`canvas-transfer-${idx}`);
+                if (!canvas) return;
+
+                canvas.addEventListener('pointerdown', (e) => {
+                    STATE.drawingTable = idx;
+                    STATE.lastDrawIdx = null;
+                    canvas.setPointerCapture(e.pointerId);
+                    applyCanvasDraw(canvas, e.clientX, e.clientY);
+                });
+
+                canvas.addEventListener('pointermove', (e) => {
+                    if (STATE.drawingTable === idx) applyCanvasDraw(canvas, e.clientX, e.clientY);
+                });
+
+                canvas.addEventListener('pointerup', (e) => {
+                    if (STATE.drawingTable === idx) {
+                        STATE.drawingTable = null;
+                        STATE.lastDrawIdx = null;
+                        canvas.releasePointerCapture(e.pointerId);
+                    }
+                });
+            });
+        }
+
+        // --- Master & View Toggle Controls ---
+        document.getElementById('master-warp-slider')?.addEventListener('input', (e) => {
+            const val = parseInt(e.target.value);
+            STATE.masterWarp = val;
+            const label = document.getElementById('master-warp-val');
+            if (label) label.textContent = `${val}%`;
+            for (let i = 1; i <= 8; i++) {
+                STATE.rowWarps[i] = val;
+                const s = document.querySelector(`.row-warp-slider[data-table="${i}"]`);
+                if (s) s.value = val;
+            }
+            redrawAllCanvases();
+        });
+
+        document.getElementById('view-single-btn')?.addEventListener('click', () => {
+            STATE.viewMode = 'single';
+            document.getElementById('view-single-btn').className = 'px-1.5 py-0.5 bg-[#ff9900] text-[#141414] rounded-[2px] font-bold';
+            document.getElementById('view-overview-btn').className = 'px-1.5 py-0.5 bg-[#2e2e2e] text-[#a3a3a3] hover:text-white rounded-[2px]';
+            renderAll();
+        });
+
+        document.getElementById('view-overview-btn')?.addEventListener('click', () => {
+            STATE.viewMode = 'all';
+            document.getElementById('view-overview-btn').className = 'px-1.5 py-0.5 bg-[#ff9900] text-[#141414] rounded-[2px] font-bold';
+            document.getElementById('view-single-btn').className = 'px-1.5 py-0.5 bg-[#2e2e2e] text-[#a3a3a3] hover:text-white rounded-[2px]';
+            renderAll();
+        });
+
+        document.getElementById('bank-mode-green')?.addEventListener('click', () => setBankMode('green'));
+        document.getElementById('bank-mode-red')?.addEventListener('click', () => setBankMode('red'));
+
+        document.getElementById('reset-btn')?.addEventListener('click', () => {
+            initDefaultData();
+            showMessage('Initialized default demo wavetable set.');
+        });
+
+        document.getElementById('hex-file-input')?.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            STATE.fileName = file.name;
+            const uploadLabel = document.getElementById('upload-label');
+            if (uploadLabel) uploadLabel.textContent = file.name;
+            const reader = new FileReader();
+            reader.onload = (event) => parseIntelHex(event.target.result);
+            reader.readAsText(file);
+        });
+
+        // --- Bit-Exact Template-Patching Intel HEX Export ---
+        document.getElementById('export-btn')?.addEventListener('click', () => {
+            if (!STATE.hasExternalHex || STATE.rawHexLines.length === 0) {
+                showMessage('Load the original 259e_tables2.hex template first to enable bit-exact template-patching export.');
+                return;
+            }
+
+            const tableByteMap = new Map();
+            for (let b = 2; b <= 8; b++) {
+                const startAddr = ROM_BANK_ADDRESSES[b];
+                const samples = STATE.tables[b] || generateDefaultTable(b);
+                for (let s = 0; s < 2048; s++) {
+                    const intVal = floatToInt16(samples[s]);
+                    const unsigned16 = intVal < 0 ? (intVal + 0x10000) : intVal;
+                    const byteAddr = startAddr + (s * 2);
+                    tableByteMap.set(byteAddr, (unsigned16 >> 8) & 0xFF);
+                    tableByteMap.set(byteAddr + 1, unsigned16 & 0xFF);
+                }
+            }
+
+            const outputLines = [];
+            let modifiedCount = 0;
+            let extendedBase = 0;
+
+            for (let rawLine of STATE.rawHexLines) {
+                const line = rawLine.trim();
+                if (!line.startsWith(':') || line.length < 11) {
+                    outputLines.push(rawLine);
+                    continue;
+                }
+
+                const byteCount = parseInt(line.substr(1, 2), 16);
+                const address = parseInt(line.substr(3, 4), 16);
+                const recordType = parseInt(line.substr(7, 2), 16);
+
+                if (recordType === 0x02 && byteCount === 2) {
+                    extendedBase = parseInt(line.substr(9, 4), 16) << 4;
+                    outputLines.push(rawLine);
+                    continue;
+                }
+                if (recordType === 0x04 && byteCount === 2) {
+                    extendedBase = parseInt(line.substr(9, 4), 16) << 16;
+                    outputLines.push(rawLine);
+                    continue;
+                }
+
+                if (recordType === 0x00) {
+                    let lineModified = false;
+                    const newBytes = [];
+                    for (let i = 0; i < byteCount; i++) {
+                        const absAddr = extendedBase + address + i;
+                        const origByte = parseInt(line.substr(9 + i * 2, 2), 16);
+                        if (tableByteMap.has(absAddr)) {
+                            const newByte = tableByteMap.get(absAddr);
+                            if (newByte !== origByte) lineModified = true;
+                            newBytes.push(newByte);
+                        } else {
+                            newBytes.push(origByte);
+                        }
+                    }
+
+                    if (lineModified) {
+                        modifiedCount++;
+                        const checksum = calculateChecksum(byteCount, address, recordType, newBytes);
+                        const hexDataStr = newBytes.map(b => b.toString(16).padStart(2, '0').toUpperCase()).join('');
+                        const rebuiltLine = `:${byteCount.toString(16).padStart(2, '0').toUpperCase()}${address.toString(16).padStart(4, '0').toUpperCase()}00${hexDataStr}${checksum.toString(16).padStart(2, '0').toUpperCase()}`;
+                        outputLines.push(rebuiltLine);
+                    } else {
+                        outputLines.push(rawLine);
+                    }
+                } else {
+                    outputLines.push(rawLine);
+                }
+            }
+
+            const eol = STATE.lineEnding;
+            const fileContent = outputLines.join(eol) + eol;
+            const blob = new Blob([fileContent], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            const baseName = STATE.fileName.replace(/\.hex$/i, '');
+            a.download = `${baseName}_v2.12a_${STATE.bankMode}_patched.hex`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showMessage(`Exported ${a.download} (${outputLines.length} lines, ${modifiedCount} records updated, bit-exact).`);
+        });
+
+        window.addEventListener('resize', () => redrawAllCanvases());
+        window.onload = () => initDefaultData();
+    </script>
+</body>
+</html>
