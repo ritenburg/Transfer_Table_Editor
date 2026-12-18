@@ -1,9 +1,10 @@
+<!-- 2026-12-17 Transfer Table Editor v2.12a rc 1 -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>259e Wavetable Device — Live UI (v2.12a)</title>
+    <title>Transfer Table Editor v2.12a rc1</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
@@ -70,7 +71,7 @@
         <div class="flex items-center space-x-3">
             <div class="flex items-center space-x-1.5 bg-[#2a2a2a] border border-[#424242] px-2.5 py-1 rounded-[2px]">
                 <span class="w-2.5 h-2.5 bg-[#ff9900] inline-block rounded-[1px]"></span>
-                <span class="font-bold tracking-wide text-white">259E ENGINE</span>
+                <span class="font-bold tracking-wide text-white">Table Editor</span>
                 <span class="text-[#9ca3af] mono-font">v2.12a</span>
             </div>
 
@@ -81,7 +82,7 @@
             </div>
 
             <div class="hidden md:flex items-center space-x-2 bg-[#181818] border border-[#363636] px-2.5 py-1 rounded-[2px] mono-font text-[11px]">
-                <span class="text-[#888]">ROM:</span>
+                <span class="text-[#888]">BANK:</span>
                 <span id="file-status" class="text-[#ff9900] font-semibold">Demo Set</span>
                 <span class="text-[#444]">|</span>
                 <span class="text-[#888]">LINES:</span>
@@ -135,20 +136,20 @@
         </div>
     </header>
 
-    <!-- Main Workspace: Left Session/Clip Browser + Center Wavetable Device Rack -->
+    <!-- Main Workspace: Left Session/Table Browser + Center Table Visualizer -->
     <div class="flex-1 flex flex-col lg:flex-row overflow-hidden">
 
-        <!-- Left Sidebar: ROM Bank Clip Slots -->
+        <!-- Left Sidebar: Transfer Table Slots -->
         <aside class="w-full lg:w-64 bg-[#1b1b1b] border-b lg:border-b-0 lg:border-r border-[#363636] flex flex-col flex-shrink-0">
             <div class="px-3 py-2 bg-[#232323] border-b border-[#363636] flex items-center justify-between text-[11px] font-bold tracking-wider text-[#a3a3a3]">
-                <span>WAVETABLE SLOTS</span>
+                <span>TRANSFER TABLES</span>
                 <div class="flex space-x-1">
-                    <button id="view-single-btn" class="px-1.5 py-0.5 bg-[#ff9900] text-[#141414] rounded-[2px] font-bold">DEVICE</button>
-                    <button id="view-overview-btn" class="px-1.5 py-0.5 bg-[#2e2e2e] text-[#a3a3a3] hover:text-white rounded-[2px]">RACK ALL</button>
+                    <button id="view-single-btn" class="px-1.5 py-0.5 bg-[#ff9900] text-[#141414] rounded-[2px] font-bold">SINGLE</button>
+                    <button id="view-overview-btn" class="px-1.5 py-0.5 bg-[#2e2e2e] text-[#a3a3a3] hover:text-white rounded-[2px]">ALL</button>
                 </div>
             </div>
 
-            <!-- 8 Live Clip Slots -->
+            <!-- 8 Table Slots -->
             <div id="clip-slots-list" class="p-2 space-y-1.5 overflow-y-auto flex-1"></div>
 
             <!-- Quick Overview Mini-Info -->
@@ -162,12 +163,12 @@
                     <span class="text-[#d4d4d4]">16-BIT SIGNED</span>
                 </div>
                 <p class="text-[10px] text-[#6e6e6e] pt-1 leading-tight">
-                    Click a slot to inspect &amp; sculpt in the Device View, or click its ▶ trigger to audition live.
+                    Click a slot to inspect &amp; sculpt in the Table View, or click its ▶ trigger to audition live.
                 </p>
             </div>
         </aside>
 
-        <!-- Main Center Area: Device View / Multi-Rack View -->
+        <!-- Main Center Area: Table View / All View -->
         <main class="flex-1 bg-[#141414] p-4 overflow-y-auto">
             <div id="device-workspace" class="max-w-7xl mx-auto space-y-4"></div>
         </main>
@@ -194,7 +195,7 @@
                 <!-- Mode Selector Tabs -->
                 <div class="flex flex-wrap items-center justify-between gap-3 bg-[#1a1a1a] p-2.5 rounded-[2px] border border-[#383838] mb-3 text-xs">
                     <div class="flex items-center gap-1.5">
-                        <span class="text-[#888] mono-font text-[11px] mr-1">ENGINE:</span>
+                        <span class="text-[#888] mono-font text-[11px] mr-1">MODE:</span>
                         <button id="harm-mode-add" class="px-2.5 py-1 rounded-[2px] bg-[#ff9900] text-[#141414] font-bold transition">Additive</button>
                         <button id="harm-mode-fm" class="px-2.5 py-1 rounded-[2px] bg-[#2c2c2c] text-[#a3a3a3] border border-[#424242] hover:text-white transition">FM Operator</button>
                         <button id="harm-mode-am" class="px-2.5 py-1 rounded-[2px] bg-[#2c2c2c] text-[#a3a3a3] border border-[#424242] hover:text-white transition">AM Operator</button>
@@ -224,7 +225,7 @@
                     </p>
                 </div>
 
-                <p id="harm-mode-desc" class="text-xs text-[#9ca3af] mb-3">Adjust harmonic amplitudes (H1 fundamental, H2–H8 harmonics, 0%–100%) and cycle count, then sum onto or overwrite the active wavetable.</p>
+                <p id="harm-mode-desc" class="text-xs text-[#9ca3af] mb-3">Adjust harmonic amplitudes (H1 fundamental, H2–H8 harmonics, 0%–100%) and cycle count, then sum onto or overwrite the active transfer table.</p>
 
                 <!-- 8 Harmonic Amplitude Sliders -->
                 <div id="harmonic-sliders" class="grid grid-cols-8 gap-1.5 mb-4"></div>
@@ -258,7 +259,7 @@
             </div>
 
             <div class="p-4">
-                <p class="text-xs text-[#9ca3af] mb-3">Multiply the existing wavetable amplitude by a unipolar (0% to +100%) or bipolar (-100% to +100%) envelope/LFO curve.</p>
+                <p class="text-xs text-[#9ca3af] mb-3">Multiply the existing transfer table amplitude by a unipolar (0% to +100%) or bipolar (-100% to +100%) envelope/LFO curve.</p>
                 <div class="space-y-3 mb-4 text-xs">
                     <div>
                         <label class="block text-[#a3a3a3] mono-font text-[11px] mb-1">MODULATOR SHAPE:</label>
@@ -309,8 +310,8 @@
     </div>
 
     <script>
-        // --- 259e Hardware Slot Order & ROM Memory Map ---
-        // Slot 1 = Read-only Firmware Sine Driver; Slots 2-8 = Editable ROM Banks
+        // --- Hardware Table Order & MCU Memory Map ---
+        // Slot 1 = Read-only Firmware Sine Driver; Slots 2-8 = Editable Banks
         const BANK_ADDRESS_MAPS = {
             green: {
                 2: 0xC000,
@@ -459,7 +460,7 @@
         }
 
         // --- Non-Destructive Zero-Crossing Segment Peak Bend (0% to 100%) ---
-        // Segments the wavetable by zero crossings into positive lobes (> 0) and negative lobes (< 0).
+        // Segments the table by zero crossings into positive lobes (> 0) and negative lobes (< 0).
         // Within each lobe, finds the local peak amplitude and scales samples smoothly so that at 100%,
         // every positive peak reaches +1.0 (+100%) and every negative peak reaches -1.0 (-100%),
         // while keeping zero crossings pinned at 0.0.
@@ -643,7 +644,7 @@
             return { currentWarp, warpNorm, centerIdx, halfSpan, startIdx, endIdx, spanCount };
         }
 
-        // --- Demo Wavetables ---
+        // --- Demo tables ---
         function generateDefaultTable(idx) {
             const N = 2048;
             const wave = new Float32Array(N);
@@ -747,7 +748,7 @@
             if (linesEl) linesEl.textContent = rawLines.length.toString();
 
             renderAll();
-            showMessage(`Loaded ${STATE.fileName} (${rawLines.length} lines) in hardware bank order. Addresses locked for bit-exact export.`);
+            showMessage(`Loaded ${STATE.fileName} (${rawLines.length} lines) in hardware table order. Addresses locked for bit-exact export.`);
         }
 
         // --- DSP Table Transformations ---
@@ -858,7 +859,7 @@
                         <span class="w-1.5 h-6 rounded-[1px] flex-shrink-0" style="background-color: ${slotColor}"></span>
                         <div class="truncate">
                             <div class="text-xs font-semibold ${isSelected ? 'text-white' : 'text-[#d4d4d4]'} leading-tight">
-                                ${idx}. ${isROM ? 'Bank ' + idx : 'Sine Driver'}
+                                <!-- ${idx}. --> ${isROM ? 'Table ' + idx : 'Sine Driver'}
                             </div>
                             <div class="text-[10px] mono-font text-[#888]">${bankHex}</div>
                         </div>
@@ -914,7 +915,7 @@
             }
         }
 
-        // --- Switch Hardware Bank Slot Order (Preserving Data & Exact ROM Write-Back Addresses) ---
+        // --- Switch Hardware Bank Slot Order (Preserving Data & Exact MCU Write-Back Addresses) ---
         function setBankMode(newMode) {
             if (newMode !== 'green' && newMode !== 'red') return;
             if (STATE.bankMode === newMode) return;
@@ -959,7 +960,7 @@
             }
 
             renderAll();
-            showMessage(`Switched to ${newMode.toUpperCase()} Bank hardware slot order (ROM write-back addresses preserved).`);
+            showMessage(`Switched to ${newMode.toUpperCase()} Bank hardware slot order (MCU write-back addresses preserved).`);
         }
 
         // --- Render Device Rack Modules ---
@@ -994,7 +995,7 @@
                             </button>
                             <span class="w-2 h-4 rounded-[1px]" style="background-color: ${slotColor}"></span>
                             <span class="text-xs font-bold tracking-wide text-white uppercase">
-                                ${isROM ? '259e Wavetable Bank ' + idx : '259e Sine Index Reference'}
+                                ${isROM ? 'Table ' + idx : 'Sine Index Reference'}
                             </span>
                             <span class="text-[11px] mono-font text-[#9ca3af] bg-[#1c1c1c] border border-[#3a3a3a] px-2 py-0.5 rounded-[2px]">
                                 ${bankLabel}
@@ -1013,7 +1014,7 @@
                             ${isROM ? `
                                 <!-- Non-Linear Compression Well -->
                                 <div class="flex items-center space-x-2 bg-[#1c1c1c] border border-[#3a3a3a] px-2.5 py-1 rounded-[2px]" title="Pin-locked non-linear cycle compression (+ crowds center, - crowds edges)">
-                                    <span class="mono-font text-[#9ca3af]">COMPRESS</span>
+                                    <span class="mono-font text-[#9ca3af]">SQUISH</span>
                                     <input type="range" min="-100" max="100" value="${STATE.rowCompress[idx] || 0}" data-table="${idx}" class="row-compress-slider live-slider cyan-thumb w-24">
                                     <span id="compress-val-${idx}" class="mono-font text-[#22d3ee] w-9 text-right font-bold">${STATE.rowCompress[idx] || 0}%</span>
                                 </div>
@@ -1211,7 +1212,7 @@
                 }
 
                 const scale = (height * 0.42) / Math.max(1.0, peak);
-                ctx.strokeStyle = '#22d3ee';
+                ctx.strokeStyle = STATE.bankMode === 'red' ? '#ef4444' : '#22c55e';
                 ctx.lineWidth = 2.0;
                 ctx.beginPath();
                 for (let x = 0; x < width; x++) {
@@ -1306,7 +1307,7 @@
                 if (amTab) amTab.className = inactiveCls;
                 if (modControls) modControls.classList.add('hidden');
                 if (addBtn) addBtn.textContent = 'Add to Table';
-                if (descEl) descEl.textContent = 'Adjust harmonic amplitudes (H1 fundamental, H2–H8 harmonics, 0%–100%) and cycle count, then sum onto or overwrite the active wavetable.';
+                if (descEl) descEl.textContent = 'Adjust harmonic amplitudes (H1 fundamental, H2–H8 harmonics, 0%–100%) and cycle count, then sum onto or overwrite the active table.';
             }
         }
 
@@ -1578,7 +1579,7 @@
         document.getElementById('close-env-modal')?.addEventListener('click', closeEnvModal);
         document.getElementById('env-cancel-btn')?.addEventListener('click', closeEnvModal);
 
-        // --- Live WebAudio Wavetable Audition ---
+        // --- Live WebAudio Table Audition ---
         function startAudioEngine() {
             if (!STATE.audioCtx) STATE.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
             if (STATE.audioCtx.state === 'suspended') STATE.audioCtx.resume();
@@ -1788,12 +1789,17 @@
             renderAll();
         });
 
-        document.getElementById('bank-mode-green')?.addEventListener('click', () => setBankMode('green'));
-        document.getElementById('bank-mode-red')?.addEventListener('click', () => setBankMode('red'));
+        document.getElementById('bank-mode-green')?.addEventListener('click', () => {
+            setBankMode('green');
+        });
+
+        document.getElementById('bank-mode-red')?.addEventListener('click', () => {
+            setBankMode('red');
+        });
 
         document.getElementById('reset-btn')?.addEventListener('click', () => {
             initDefaultData();
-            showMessage('Initialized default demo wavetable set.');
+            showMessage('Reset to built-in demo tables.');
         });
 
         document.getElementById('hex-file-input')?.addEventListener('change', (e) => {
@@ -1807,13 +1813,43 @@
             reader.readAsText(file);
         });
 
-        // --- Bit-Exact Template-Patching Intel HEX Export ---
-        document.getElementById('export-btn')?.addEventListener('click', () => {
-            if (!STATE.hasExternalHex || STATE.rawHexLines.length === 0) {
-                showMessage('Load the original 259e_tables2.hex template first to enable bit-exact template-patching export.');
-                return;
-            }
+        // --- Firmware Header Records (Vectors 0x0000-0x00A3 & Boot Code 0x0C00-0x0D43) ---
+        const DEMO_HEX_HEADER_LINES = [
+            ':03000000020C00EF',
+            ':03000300021A03DB',
+            ':03000B00021A06D0',
+            ':03001300021A09C5',
+            ':03001B00021A0CBA',
+            ':03002300021A0FAF',
+            ':03002B00021A12A4',
+            ':03003300021A1599',
+            ':03003B00021A188E',
+            ':03004300021A1B83',
+            ':03004B00021A1E78',
+            ':03005300021A216D',
+            ':03005B00021A2462',
+            ':03006300021A2757',
+            ':03006B00021A2A4C',
+            ':03007300021A2D41',
+            ':03007B00021A3036',
+            ':03008300021A332B',
+            ':03008B00021A3620',
+            ':03009300021A3915',
+            ':03009B00021A3C0A',
+            ':0300A300021A3FFF',
+            ':100C0000787FE4F6D8FD9000007F007E20E4F0A31A',
+            ':0D0C1000DFFCDEFA758108120D1B020C29B5',
+            ':100D0000C008740DC0E0C082C08375080A75B100C8',
+            ':100D100022C008740DC0E0C082C08375081B75B185',
+            ':100D20001122C008740DC0E0C082C08375082C7504',
+            ':100D3000B12222C008740DC0E0C082C08375083D96',
+            ':040D400075B1332234',
+            ':0C0C1D00EF240A83900D00730A1B2C3D8D',
+            ':010C290022A8'
+        ];
 
+        // --- Bit-Exact Template-Patching Intel HEX Export (with Standalone Demo Export) ---
+        document.getElementById('export-btn')?.addEventListener('click', () => {
             const tableByteMap = new Map();
             for (let b = 2; b <= 8; b++) {
                 const startAddr = ROM_BANK_ADDRESSES[b];
@@ -1829,6 +1865,40 @@
 
             const outputLines = [];
             let modifiedCount = 0;
+
+            if (!STATE.hasExternalHex || STATE.rawHexLines.length === 0) {
+                // Include exact firmware vectors & bootstrap header lines before table banks
+                outputLines.push(...DEMO_HEX_HEADER_LINES);
+
+                for (let addr = 0x8000; addr <= 0xEFF0; addr += 16) {
+                    const chunkBytes = [];
+                    for (let i = 0; i < 16; i++) {
+                        const absAddr = addr + i;
+                        chunkBytes.push(tableByteMap.has(absAddr) ? tableByteMap.get(absAddr) : 0x00);
+                    }
+                    const checksum = calculateChecksum(16, addr, 0x00, chunkBytes);
+                    const hexDataStr = chunkBytes.map(b => b.toString(16).padStart(2, '0').toUpperCase()).join('');
+                    outputLines.push(`:10${addr.toString(16).padStart(4, '0').toUpperCase()}00${hexDataStr}${checksum.toString(16).padStart(2, '0').toUpperCase()}`);
+                    modifiedCount++;
+                }
+                outputLines.push(':00000001FF'); // End of File record
+
+                const eol = STATE.lineEnding || '\r\n';
+                const fileContent = outputLines.join(eol) + eol;
+                const blob = new Blob([fileContent], { type: 'text/plain' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `259e_demo_v2.12a_${STATE.bankMode}.hex`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+
+                showMessage(`Exported standalone ${a.download} (${outputLines.length} lines, headers + 0x8000–0xEFFF).`);
+                return;
+            }
+
             let extendedBase = 0;
 
             for (let rawLine of STATE.rawHexLines) {
